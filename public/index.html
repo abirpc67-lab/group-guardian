@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GROUP GUARDIAN — Dashboard (DEMO)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 :root{
@@ -28,7 +31,7 @@ body{
     radial-gradient(520px 320px at 50% 120%,rgba(251,191,36,.07),transparent 60%),
     var(--bg);
   color:var(--text);
-  font-family:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;
+  font-family:'Inter','Noto Sans Bengali',system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;
   display:flex;min-height:100vh;line-height:1.55;
 }
 /* ---------- Sidebar ---------- */
@@ -159,6 +162,12 @@ pre{background:#120e26;border:1px solid var(--border);border-radius:12px;padding
 .steps li{counter-increment:step;display:flex;gap:12px;align-items:flex-start;padding:9px 0;font-size:14.5px;color:var(--muted)}
 .steps li::before{content:counter(step);flex-shrink:0;width:26px;height:26px;border-radius:50%;background:var(--grad);color:#fff;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center;margin-top:1px}
 .steps li b{color:var(--text)}
+/* Status panel — plain-language connection details (no raw JSON) */
+.status-panel{background:linear-gradient(180deg,var(--surface),#120e26);border:1px solid var(--border2);border-radius:12px;padding:6px 16px;margin:12px 0}
+.sp-row{display:flex;justify-content:space-between;gap:16px;padding:11px 0;border-bottom:1px solid rgba(43,35,82,.7);font-size:14px}
+.sp-row:last-child{border-bottom:0}
+.sp-row span{color:var(--muted);flex-shrink:0}
+.sp-row b{color:var(--text);text-align:right}
 /* Valid-time line (QR / pairing code) on the WhatsApp Connection page */
 .valid-line{background:linear-gradient(180deg,var(--surface),#120e26);border:1px solid var(--border2);border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.9;margin:12px 0}
 .valid-line b{color:#fff}
@@ -270,6 +279,38 @@ function statusBanner(){
   }
   return '<div class="status-banner warn"><span class="sb-ico">📱</span><div><b>Bot is NOT connected yet — one scan left.</b><p>WhatsApp is not linked. Press <b>Connect WhatsApp</b> below and scan the QR with the bot number\'s WhatsApp (<b>Linked Devices → Link a Device</b>). Until then the bot cannot protect the group.</p></div></div>';
 }
+// Plain-language connection details (WhatsApp Connection page) — a
+// clean label/value list, NOT the raw JSON dump (which exposed server
+// paths and meant nothing to a non-technical reader).
+function connPanel(wa){
+  const row=(k,v)=>'<div class="sp-row"><span>'+k+'</span><b>'+v+'</b></div>';
+  const chrome=(wa.chrome||{});
+  let h='<div class="status-panel">';
+  h+=row('WhatsApp', wa.connected?'✅ Connected'+(wa.botJid?' as '+esc(wa.botJid):''):(wa.reason&&wa.reason.indexOf('not "true"')!==-1?'⛔ Turned off':'⏳ Waiting for QR scan'));
+  h+=row('Bot number', wa.botJid?esc(wa.botJid):'— (not linked yet)');
+  h+=row('Chrome', chrome.ready?'✅ Ready':(chrome.installing?'⏳ Installing…':'❌ Not installed'));
+  if(wa.lastQrAt) h+=row('QR code', 'Valid until '+esc(fmtClock(wa.qrValidUntil||''))+' ('+esc(fmtLeft(wa.qrExpiresInSec))+')');
+  if(wa.pairingCode) h+=row('Pairing code', esc(wa.pairingCode)+' — valid until '+esc(fmtClock(wa.codeValidUntil||''))+' ('+esc(fmtLeft(wa.codeExpiresInSec))+')');
+  h+=row('What to do', wa.connected?'Nothing — the bot is working.':'Scan the QR below with the bot number\'s WhatsApp (Linked Devices → Link a Device).');
+  return h+'</div>';
+}
+// Load the live QR onto the WhatsApp Connection page (same blob-fetch
+// pattern as the Overview Connect card — a plain <img src> cannot show
+// a proper message when the QR endpoint returns an error).
+async function loadConnQr(){
+  const img=document.getElementById('connQrImg');
+  const note=document.getElementById('connQrNote');
+  if(!img)return;
+  try{
+    const r=await fetch('/api/whatsapp/qr');
+    if(!r.ok){if(note)note.textContent='No QR right now — press Refresh in a few seconds.';return;}
+    const blob=await r.blob();
+    if(img.src&&img.src.indexOf('blob:')===0)URL.revokeObjectURL(img.src);
+    img.src=URL.createObjectURL(blob);
+    img.style.display='';
+    if(note)note.textContent='Scan this QR with the bot number\'s WhatsApp → Linked Devices → Link a Device. It expires in ~20 seconds — press Refresh for a new one.';
+  }catch(e){if(note)note.textContent='Could not load the QR: '+esc(e.message||e);}
+}
 // Valid-time helpers for the QR / pairing code (WhatsApp Connection page
 // + Connect card): "valid until HH:MM:SS (expires in Xs)" with a live
 // 1-second countdown. QR ~20s (WhatsApp rotates it), code ~3 min
@@ -344,7 +385,7 @@ function render(id){
     <div class="connect-box" id="connectBox" style="display:none"></div>
     </div>
     <h3>Recent Moderation Activity (DEMO)</h3>`+table(DATA.logs.slice(0,8),[['member_name','Member'],['action','Action'],['violation_type','Violation'],['reason','Reason'],['created_at','Time']]),
-  connection:`${badge()}<h2>WhatsApp Connection</h2><p class="sub">${waStatusText(st)} Integration: WhatsApp Web (whatsapp-web.js).</p>${validityLine(st.whatsapp||{})}<pre>${esc(JSON.stringify(st.whatsapp||{},null,2))}</pre>`,
+  connection:`${badge()}<h2>WhatsApp Connection</h2><p class="sub">${waStatusText(st)}</p><p class="sub">Integration: WhatsApp Web (whatsapp-web.js) — the bot links the same way WhatsApp Web works on a computer.</p>${validityLine(st.whatsapp||{})}${connPanel(st.whatsapp||{})}`+((st.whatsapp&&st.whatsapp.connected)?'':'<div class="connect-qr"><img id="connQrImg" alt="WhatsApp QR code" style="display:none"></div><p class="connect-note" id="connQrNote"></p><p style="text-align:center;margin-top:12px"><button class="btn ghost" onclick="loadConnQr()">↻ Refresh QR</button></p>'),
   group:`${badge()}<h2>Group Management</h2><p class="sub">Group: ${esc(st.groupName||'')} • Members: ${st.totalMembers||0} • Group calls: <b>cannot be controlled</b> (no integration supports it).</p>`+table(DATA.members,[['name','Name'],['jid','ID (DEMO)'],['is_group_admin','Group Admin'],['warning_count','Warnings']]),
   members:`${badge()}<h2>Members</h2><p class="sub">Total: ${DATA.members.length} (DEMO)</p>`+table(DATA.members,[['name','Name'],['jid','ID (DEMO)'],['is_group_admin','Group Admin'],['is_active','Active'],['joined_at','Joined']]),
   warnings:`${badge()}<h2>Warning Management</h2><p class="sub">3-warning system: 1/3 → 2/3 → 3/3. 3rd warning = the BOT removes the member automatically (auto-remove ON by default; turn it OFF in Bot Settings for manual admin removal).</p>`+table(DATA.warnings,[['id','ID'],['member_name','Member'],['level','Level'],['violation_type','Violation'],['reason','Reason'],['status','Status'],['action_taken','Action']]),
@@ -374,6 +415,8 @@ function render(id){
   settings:`${badge()}<h2>Bot Settings</h2><p class="sub">Toggle a rule — it POSTs to /api/settings and takes effect in the engine immediately.</p>`+toggleRow('auto_remove_on_3rd_warning','Auto-remove on 3rd warning (default ON — bot removes member)')+toggleRow('link_protection','Link Protection')+toggleRow('spam_protection','Spam Protection')+toggleRow('badwords_protection','Bad-words Filter')+`<h3 style="margin:16px 0 8px">Banned Words</h3><p class="sub">One word per line (English, Banglish or Bengali). A regular member using any of these words gets a warning on the 1/3 → 2/3 → 3/3 ladder.</p><textarea id="bwBox" rows="8">${esc(bannedWordsText())}</textarea><br><br><button class="btn" onclick="saveBannedWords()">Save Banned Words</button> <span id="bwMsg" style="color:var(--muted)"></span>`+`<pre>${esc(JSON.stringify(DATA.settings,null,2))}</pre>`
   };
   el.innerHTML=sec[id]||'<p>Section not found.</p>';
+  // Fresh QR on the WhatsApp Connection page (only while not connected).
+  if(id==='connection'){const wa=(DATA.status&&DATA.status.whatsapp)||{};if(!wa.connected)loadConnQr();}
 }
 async function loadLogs(type){
   const d=(await api('/api/logs'+(type?'?type='+type:''))).data||[];
