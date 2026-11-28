@@ -105,7 +105,7 @@ if (!process.env.PUPPETEER_CACHE_DIR) {
   process.env.PUPPETEER_CACHE_DIR = path.resolve(__dirname, '..', '.cache', 'puppeteer');
 }
 const CHROME_CACHE_DIR = process.env.PUPPETEER_CACHE_DIR;
-let chromeState = { ready: false, path: null, buildId: null, installing: false, lastInstallError: null };
+let chromeState = { ready: false, path: null, buildId: null, installing: false, lastInstallError: null, lastInstallLog: null };
 let groupMetaCache = { at: 0, data: null };
 let groupJidLocked = false; // true once a real group JID is resolved
 let engine = null; // lazily created moderation engine (live mode only)
@@ -460,6 +460,10 @@ function installChromeViaCli(buildId) {
       if (done) return;
       done = true;
       clearTimeout(timer);
+      // Keep the CLI's own words in the status (not just the logs) so a
+      // failed install can be diagnosed from /api/status alone — no
+      // Render dashboard login needed to see why it failed.
+      chromeState.lastInstallLog = (chromeState.lastInstallLog ? chromeState.lastInstallLog + '\n' : '') + 'CLI: ' + out.trim().slice(0, 2000);
       if (out.trim()) logger.info('wwebjs', 'Chrome install (CLI) output: ' + out.trim().slice(0, 500));
       if (code === 0) resolve();
       else reject(new Error('Chrome install (CLI) exited with code ' + code));
@@ -510,6 +514,7 @@ async function ensureChrome() {
       });
       installed = true;
     } catch (apiErr) {
+      chromeState.lastInstallLog = 'API: ' + apiErr.message;
       logger.warn('wwebjs', '@puppeteer/browsers install failed (' + apiErr.message + ') — trying the puppeteer CLI instead.');
       await installChromeViaCli(buildId);
       installed = true;
@@ -517,7 +522,7 @@ async function ensureChrome() {
     if (!installed) throw new Error('Chrome install produced no result');
     exe = chromeExecutablePath(buildId);
     if (exe && fs.existsSync(exe)) {
-      chromeState = { ready: true, path: exe, buildId, lastInstallError: null, installing: false };
+      chromeState = { ready: true, path: exe, buildId, lastInstallError: null, lastInstallLog: null, installing: false };
       logger.info('wwebjs', `Chrome ${buildId} installed at ${exe}.`);
       setStatus({ connected: false, disabled: false, reason: 'Chrome installed — connecting to WhatsApp…' });
       return true;
