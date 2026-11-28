@@ -102,7 +102,28 @@ let status = {
 };
 
 function getStatus() {
-  return { ...status, lastQrAt, botJid, pairingCode: lastPairingCode, pairingCodeAt: lastPairingCodeAt };
+  const qr = validity(lastQrAt, QR_TTL_MS);
+  const code = validity(lastPairingCodeAt, CODE_TTL_MS);
+  return { ...status, lastQrAt, botJid, pairingCode: lastPairingCode, pairingCodeAt: lastPairingCodeAt,
+    // When the current QR / pairing code stops working (shown on the
+    // dashboard so the owner knows how long each one is valid).
+    qrValidUntil: qr.validUntil, qrExpiresInSec: qr.expiresInSec,
+    codeValidUntil: code.validUntil, codeExpiresInSec: code.expiresInSec,
+    qrTtlSec: QR_TTL_MS / 1000, codeTtlSec: CODE_TTL_MS / 1000 };
+}
+
+// Validity windows, grounded in whatsapp-web.js itself:
+// - QR: WhatsApp rotates the QR about every 20s — each rotation emits a
+//   fresh `qr` event, which updates lastQrAt, so a QR is good for ~20s.
+// - Pairing code: requestPairingCode() regenerates a code every 180s by
+//   default ("WhatsApp default to 3 minutes" in the library's own docs).
+const QR_TTL_MS = 20 * 1000;
+const CODE_TTL_MS = 180 * 1000;
+function validity(issuedAt, ttlMs) {
+  if (!issuedAt) return { validUntil: null, expiresInSec: null };
+  const until = new Date(new Date(issuedAt).getTime() + ttlMs);
+  const secs = Math.max(0, Math.round((until.getTime() - Date.now()) / 1000));
+  return { validUntil: until.toISOString(), expiresInSec: secs };
 }
 
 function setStatus(patch) {
