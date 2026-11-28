@@ -17,3 +17,6 @@ data/
 *.log
 # OS
 .DS_Store
+
+# Puppeteer Chrome cache (local test installs; ~400 MB — never commit)
+.cache/
