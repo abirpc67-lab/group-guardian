@@ -1,3 +1,8 @@
+# WhatsApp Web session (LocalAuth) — never commit a real session.
+# NOTE: on Render the filesystem is ephemeral, so this folder is wiped on
+# every redeploy/restart anyway; it is ignored so a local test session is
+# never committed by accident.
+.wwebjs_auth/
 # Node.js dependencies
 node_modules/
 # SQLite databases (DEMO data lives here at runtime; never commit real data)

@@ -1,13 +1,13 @@
 // GROUP GUARDIAN — Express server + REST API + dashboard (DEMO data only)
-// WhatsApp connection is DISABLED by default (see src/baileysClient.js).
-// Baileys is never required here — the server runs even if Baileys is absent.
+// WhatsApp connection is DISABLED by default (see src/wwebjsClient.js).
+// whatsapp-web.js is never required here — the server runs even if it is absent.
 const express = require('express');
 const path = require('path');
 const { config, isWhatsAppEnabled } = require('./config');
 const db = require('./db');
 const logger = require('./logger');
 const warnings = require('./warnings');
-const baileysClient = require('./baileysClient');
+const wwebjsClient = require('./wwebjsClient');
 const { seedDemo } = require('./seedData');
 
 function createApp(dbPath) {
@@ -35,7 +35,7 @@ function createApp(dbPath) {
     const warns = db.listWarnings();
     ok(res, {
       botName: 'GROUP GUARDIAN', groupName: config.GROUP_NAME,
-      whatsapp: baileysClient.getStatus(),
+      whatsapp: wwebjsClient.getStatus(),
       whatsappEnabled: isWhatsAppEnabled(),
       hostingPrimary: config.HOSTING_PRIMARY, hostingBackup: config.HOSTING_BACKUP,
       groupCallsControllable: false,
@@ -90,17 +90,17 @@ function createApp(dbPath) {
   app.get('/api/removed', (req, res) => ok(res, db.listTable('removed_members', 100)));
   app.get('/api/welcome', (req, res) => ok(res, db.listTable('welcome_settings', 5)));
 
-  // --- WhatsApp live connection (guarded: baileysClient refuses unless
+  // --- WhatsApp live connection (guarded: wwebjsClient refuses unless
   // ENABLE_WHATSAPP is exactly "true"; with it false these all no-op safely).
   app.post('/api/whatsapp/connect', async (req, res) => {
     if (!isWhatsAppEnabled()) return fail(res, 400, 'ENABLE_WHATSAPP is not "true" — WhatsApp connection disabled');
-    ok(res, await baileysClient.connect());
+    ok(res, await wwebjsClient.connect());
   });
   // QR as a scannable PNG image (the owner scans it from his phone).
   // Served from memory — the QR string is never logged or stored on disk.
   app.get('/api/whatsapp/qr', async (req, res) => {
     if (!isWhatsAppEnabled()) return fail(res, 400, 'ENABLE_WHATSAPP is not "true" — WhatsApp connection disabled');
-    const last = baileysClient.getLastQr();
+    const last = wwebjsClient.getLastQr();
     if (!last) return fail(res, 404, 'No QR available yet — the bot is starting or already connected');
     try {
       const QRCode = require('qrcode');
@@ -113,25 +113,28 @@ function createApp(dbPath) {
     }
   });
   app.post('/api/whatsapp/disconnect', async (req, res) => {
-    ok(res, await baileysClient.disconnect());
+    ok(res, await wwebjsClient.disconnect());
   });
-  // Pairing-code fallback: body { phoneNumber } (bot number, international
-  // format, e.g. 8801XXXXXXXXX). If the body has no number, the server uses
-  // BOT_PHONE_NUMBER from the environment (set on Render).
-  // Returns the 8-char code to type into
-  // WhatsApp → Linked Devices → Link with phone number.
+  // Pairing code via whatsapp-web.js' built-in flow (v1.26+): body
+  // { phoneNumber } (bot number, international format, e.g.
+  // 8801XXXXXXXXX). If the body has no number, the server uses
+  // BOT_PHONE_NUMBER from the environment (set on Render). Returns the
+  // 8-char code to type into WhatsApp → Linked Devices → Link with
+  // phone number. The bot also auto-requests a code on connect when
+  // BOT_PHONE_NUMBER is set.
   app.post('/api/whatsapp/pairing', async (req, res) => {
     const phoneNumber = (req.body && req.body.phoneNumber) || config.BOT_PHONE_NUMBER;
     if (!phoneNumber) return fail(res, 400, 'phoneNumber is required (or set BOT_PHONE_NUMBER on the server)');
-    const result = await baileysClient.requestPairingCode(phoneNumber);
+    const result = await wwebjsClient.requestPairingCode(phoneNumber);
     if (!result.ok) return fail(res, 400, result.reason);
     ok(res, result);
   });
-  // The pairing code the bot auto-requested on its latest fresh connect
-  // (only when BOT_PHONE_NUMBER is set). Same code the logs print.
+  // The pairing code the bot issued on its latest fresh connect
+  // (only when BOT_PHONE_NUMBER is set) or via POST above. Same code the
+  // logs print. QR and code coexist — the owner picks either.
   app.get('/api/whatsapp/pairing', async (req, res) => {
     if (!isWhatsAppEnabled()) return fail(res, 400, 'ENABLE_WHATSAPP is not "true" — WhatsApp connection disabled');
-    const last = baileysClient.getLastPairingCode();
+    const last = wwebjsClient.getLastPairingCode();
     if (!last) return fail(res, 404, 'No pairing code yet — the bot is starting, or BOT_PHONE_NUMBER is not set on the server');
     ok(res, { code: last.code, issuedAt: last.at, phoneNumber: config.BOT_PHONE_NUMBER || null });
   });
@@ -160,11 +163,11 @@ if (require.main === module) {
     // LIVE mode only: connect to WhatsApp (QR is printed in the logs).
     // With ENABLE_WHATSAPP=false this is a no-op — DEMO mode is untouched.
     if (isWhatsAppEnabled()) {
-      baileysClient.connect().catch((e) => logger.logError('baileys', e));
+      wwebjsClient.connect().catch((e) => logger.logError('wwebjs', e));
     }
   });
   const shutdown = () => {
-    baileysClient.disconnect().catch(() => {}).finally(() => {
+    wwebjsClient.disconnect().catch(() => {}).finally(() => {
       server.close(() => { db.closeDatabase(); process.exit(0); });
     });
   };

@@ -1,0 +1,657 @@
+// GROUP GUARDIAN — whatsapp-web.js WhatsApp client (LIVE connection)
+// ---------------------------------------------------------------------------
+// Replaces the Baileys client (src/baileysClient.js) on 2026-11-28.
+// WHY: WhatsApp's server blocked the Baileys client outright — pairing
+// codes failed on the phone with "Couldn't link device" 13 times, the
+// socket 428-disconnected constantly, and fresh sockets 401'd immediately.
+// Official WhatsApp Web linked FINE from the same phone (2026-11-28
+// ~09:55), so this client runs a REAL Chrome + the official WhatsApp Web
+// protocol via whatsapp-web.js instead of Baileys' unofficial protocol.
+//
+// HARD GATE: nothing connects unless ENABLE_WHATSAPP is exactly "true".
+// With ENABLE_WHATSAPP=false (the default) this module never requires
+// whatsapp-web.js, never launches Chrome, never prints a QR — DEMO mode
+// is untouched.
+//
+// LIVE mode (owner approved + ENABLE_WHATSAPP=true):
+// - Auth: LocalAuth, session folder .wwebjs_auth/ in the project root.
+//   NOTE: Render's filesystem is EPHEMERAL (no paid disk), so a redeploy
+//   or restart WIPES the saved session and the owner must scan the QR
+//   again — once per deploy. A persistent disk (Render paid disk) or a
+//   host with a persistent filesystem (Enzonic panel server) makes the
+//   session survive restarts and the QR becomes one-time.
+// - QR: whatsapp-web.js emits a 'qr' event with the QR string — the same
+//   in-memory lastQr / getLastQr mechanism as before, so GET
+//   /api/whatsapp/qr keeps serving a PNG.
+// - Pairing code: whatsapp-web.js HAS a built-in flow (v1.26+):
+//   client.requestPairingCode(phoneNumber) returns the 8-char code
+//   (verified live 2026-11-28: returned "T6TAFV2F" for the bot number).
+//   The code is stored like the QR (lastPairingCode/lastPairingCodeAt)
+//   and served by GET /api/whatsapp/pairing. The page ALSO keeps emitting
+//   fresh QRs after a code is requested (verified: QR #2 arrived 34s
+//   after the code request), so QR and code coexist — the owner picks
+//   either. 'code' events refresh the stored code when the page
+//   regenerates it (every 3 min while unpaired). cancelPairingCode()
+//   returns the page to QR mode.
+// - Incoming group messages go through the SAME moderation engine
+//   (src/moderation.js) and warnings engine (src/warnings.js) as the
+//   Baileys client did — no duplicated logic. Only the configured group
+//   is moderated.
+// - Reconnect: whatsapp-web.js emits 'disconnected'; this module destroys
+//   the client and re-initializes with backoff (max ~5 min). On LOGOUT
+//   (logged out from the phone) or auth_failure the saved session is
+//   DELETED so a fresh QR is required.
+// - Puppeteer flags for Render Starter (512 MB RAM): --no-sandbox,
+//   --disable-setuid-sandbox, --disable-dev-shm-usage, --disable-gpu,
+//   --single-process, --no-zygote. MEMORY EXPECTATION: headless Chrome
+//   with --single-process runs ~150–250 MB RSS; Node adds ~100–150 MB,
+//   so the service should sit at ~250–400 MB of the 512 MB plan — tight
+//   but workable. If Chrome OOMs, the service restarts and re-scans.
+//   (Kerit's free 256 MB plan CANNOT run this client — Chrome alone
+//   exceeds it. The Kerit migration plan needs revisiting if this client
+//   ships: Enzonic 512 MB or Render Starter 512 MB are the minimum.)
+const fs = require('fs');
+const path = require('path');
+const { config, isWhatsAppEnabled } = require('./config');
+const logger = require('./logger');
+
+// Session folder for LocalAuth (resolved once, so the clear-session code
+// deletes exactly the folder the client uses, whatever the cwd is).
+const AUTH_DIR = path.resolve('.wwebjs_auth');
+const SESSION_ID = 'main';
+// Puppeteer flags tuned for a 512 MB container (see header). --single-process
+// is the big memory saver (one Chrome process instead of ~6); --no-zygote
+// pairs with it. --disable-dev-shm-usage avoids /dev/shm exhaustion in
+// containers (Chrome would otherwise crash on large pages).
+const PUPPETEER_ARGS = [
+  '--no-sandbox',
+  '--disable-setuid-sandbox',
+  '--disable-dev-shm-usage',
+  '--disable-gpu',
+  '--single-process',
+  '--no-zygote',
+  '--disable-extensions',
+  '--disable-background-networking',
+];
+const MAX_BACKOFF_MS = 5 * 60 * 1000; // ~5 min
+const GROUP_META_CACHE_MS = 5 * 60 * 1000;
+const DEMO_GROUP_JID = 'demo-group@demo.local';
+
+let client = null;
+let connecting = false;
+let shouldReconnect = false;
+let reconnectTimer = null;
+let reconnectAttempt = 0;
+let lastQrAt = null;
+let lastQr = null; // latest QR string (kept in memory only — never logged)
+let lastPairingCode = null; // latest pairing code (in memory only)
+let lastPairingCodeAt = null;
+let botJid = null;
+let groupMetaCache = { at: 0, data: null };
+let groupJidLocked = false; // true once a real group JID is resolved
+let engine = null; // lazily created moderation engine (live mode only)
+
+let status = {
+  connected: false,
+  disabled: true,
+  lastQrAt: null,
+  botJid: null,
+  pairingCode: null,
+  pairingCodeAt: null,
+  reason: 'ENABLE_WHATSAPP is not "true" — WhatsApp connection disabled by default',
+};
+
+function getStatus() {
+  return { ...status, lastQrAt, botJid, pairingCode: lastPairingCode, pairingCodeAt: lastPairingCodeAt };
+}
+
+function setStatus(patch) {
+  status = { ...status, ...patch };
+  if ('lastQrAt' in patch) lastQrAt = patch.lastQrAt;
+  if ('botJid' in patch) botJid = patch.botJid;
+}
+
+// --- Session bookkeeping (bot_sessions table) --------------------------------
+function setSessionStatus(s) {
+  try {
+    const db = require('./db');
+    const now = new Date().toISOString();
+    db.getDb().prepare(
+      "INSERT INTO bot_sessions (session_id, status, connected_at, last_seen_at) VALUES (?, ?, ?, ?) " +
+      "ON CONFLICT(session_id) DO UPDATE SET status = excluded.status, " +
+      "connected_at = COALESCE(excluded.connected_at, bot_sessions.connected_at), last_seen_at = excluded.last_seen_at"
+    ).run(SESSION_ID, s, s === 'connected' ? now : null, now);
+  } catch (e) {
+    logger.logError('wwebjs', e);
+  }
+}
+
+// Delete the saved LocalAuth session so the next connect starts a fresh
+// QR flow (used on LOGOUT and auth_failure).
+function clearSession() {
+  try {
+    fs.rmSync(AUTH_DIR, { recursive: true, force: true });
+    logger.warn('wwebjs', 'Saved WhatsApp Web session cleared — a fresh QR is needed.');
+  } catch (e) {
+    logger.logError('wwebjs', e);
+  }
+}
+
+// --- Group helpers ----------------------------------------------------------
+function resolveGroupJid(remoteJid) {
+  // Configured group wins. If GROUP_JID is still the DEMO placeholder, the
+  // owner never configured a real group — lock onto the first real group the
+  // bot sees and log it loudly, so the bot is not silently dead.
+  if (config.GROUP_JID && config.GROUP_JID !== DEMO_GROUP_JID) return remoteJid === config.GROUP_JID;
+  if (!groupJidLocked) {
+    groupJidLocked = true;
+    config.GROUP_JID = remoteJid;
+    logger.warn('wwebjs', `GROUP_JID was still the DEMO placeholder — locked onto group ${remoteJid}. Set GROUP_JID env to lock the bot to one group.`);
+  }
+  return remoteJid === config.GROUP_JID;
+}
+
+async function refreshGroupMeta(force) {
+  if (!client) return null;
+  const now = Date.now();
+  if (!force && groupMetaCache.data && now - groupMetaCache.at < GROUP_META_CACHE_MS) return groupMetaCache.data;
+  try {
+    const chat = await client.getChatById(config.GROUP_JID);
+    // GroupChat.participants: [{ id: { _serialized }, isAdmin, isSuperAdmin }]
+    groupMetaCache = { at: now, data: chat };
+    return chat;
+  } catch (e) {
+    logger.logError('wwebjs', e);
+    return groupMetaCache.data;
+  }
+}
+
+function isSenderGroupAdmin(senderJid) {
+  const chat = groupMetaCache.data;
+  if (chat && Array.isArray(chat.participants)) {
+    const p = chat.participants.find((x) => {
+      const id = (x.id && x.id._serialized) || x.id;
+      return id === senderJid || String(id).split('@')[0] === String(senderJid).split('@')[0];
+    });
+    if (p) return p.isAdmin === true || p.isSuperAdmin === true;
+  }
+  // Fallback: the members table (kept in sync by moderation + joins).
+  try {
+    return require('./db').isGroupAdmin(senderJid);
+  } catch (_) {
+    return false;
+  }
+}
+
+function getEngine() {
+  if (!engine) {
+    const { createModerationEngine } = require('./moderation');
+    engine = createModerationEngine();
+  }
+  return engine;
+}
+
+// --- Message routing (live path) --------------------------------------------
+// whatsapp-web.js message shapes (verified against 1.34.8 source):
+//   msg.from      '120363...@g.us' (group) or '8801...@c.us' (DM)
+//   msg.author    sender in a group ('8801...@c.us'); undefined in DMs
+//   msg.fromMe    true for the bot's own messages (only on 'message_create')
+//   msg.body      text, or the caption for media messages
+//   msg.type      'chat' | 'image' | 'video' | 'audio' | 'ptt' (voice) |
+//                 'document' | 'sticker' | ... (see MessageTypes)
+//   msg.isGif     true when a video message is a GIF
+//   msg.id        { _serialized, id, ... }
+//   msg._data.notifyName  sender's display name (best-effort)
+function normalizeMessage(msg) {
+  const remoteJid = msg.from;
+  const type = msg.type || 'chat';
+  let mediaType = null;
+  if (type === 'image') mediaType = 'image';
+  else if (type === 'video') mediaType = msg.isGif ? 'gif' : 'video';
+  else if (type === 'audio') mediaType = 'audio';
+  else if (type === 'ptt') mediaType = 'voice';
+  else if (type === 'document') mediaType = 'document';
+  else if (type === 'sticker') mediaType = 'sticker';
+  return {
+    id: (msg.id && (msg.id._serialized || msg.id.id)) || null,
+    remoteJid,
+    senderJid: msg.author || remoteJid,
+    senderName: (msg._data && msg._data.notifyName) || null,
+    text: msg.body || '',
+    type: mediaType ? 'media' : 'text',
+    mediaType,
+    isGroupAdmin: false,
+    isBotAdmin: false,
+  };
+}
+
+async function routeMessage(msg) {
+  const norm = normalizeMessage(msg);
+  norm.isGroupAdmin = isSenderGroupAdmin(norm.senderJid);
+  let result;
+  try {
+    result = getEngine().processMessage(norm);
+  } catch (e) {
+    logger.logError('wwebjs', e);
+    return { action: 'error', reason: e.message };
+  }
+  if (result.action !== 'warn' || !result.violation) return result;
+
+  // Violation: delete the offending message, issue the warning on the
+  // 1/3 → 2/3 → 3/3 ladder (auto-remove on 3/3 is handled inside
+  // warnings.issueWarning via removeGroupParticipant), then tell the group.
+  const warnings = require('./warnings');
+  let w = null;
+  try {
+    w = warnings.issueWarning(norm.senderJid, norm.senderName, result.violation.reason, result.violation.type, 'GROUP GUARDIAN');
+  } catch (e) {
+    logger.logError('wwebjs', e);
+  }
+  try {
+    await msg.delete(true); // delete for everyone (needs bot = group admin)
+  } catch (e) {
+    logger.warn('wwebjs', 'Could not delete violating message (bot may not be group admin): ' + e.message);
+  }
+  try {
+    const level = (w && w.level) || '?/3';
+    const mention = norm.senderJid.split('@')[0];
+    await client.sendMessage(norm.remoteJid, `⚠️ Warning ${level} — @${mention}: ${result.violation.reason}`, {
+      mentions: [norm.senderJid],
+    });
+  } catch (e) {
+    logger.warn('wwebjs', 'Could not send warning message: ' + e.message);
+  }
+  return { ...result, warning: w };
+}
+
+async function onMessage(msg) {
+  try {
+    if (!client || !msg || !msg.from) return;
+    if (msg.fromMe) return; // ignore the bot's own messages
+    if (msg.from === 'status@broadcast') return; // ignore status broadcasts
+    if (!msg.from.endsWith('@g.us')) return; // group moderation only
+    if (!resolveGroupJid(msg.from)) return; // only the configured group
+    await refreshGroupMeta(false);
+    await routeMessage(msg);
+  } catch (e) {
+    logger.logError('wwebjs', e);
+  }
+}
+
+// Group join/leave notifications (whatsapp-web.js 'group_join' /
+// 'group_leave' with a GroupNotification: { chatId, author, recipientIds }).
+async function onParticipantsUpdate(notification, joined) {
+  try {
+    const id = notification && notification.chatId;
+    const participants = (notification && notification.recipientIds) || [];
+    if (!id || !participants.length) return;
+    if (!resolveGroupJid(id)) return;
+    groupMetaCache = { at: 0, data: null }; // membership changed — refresh next time
+    const db = require('./db');
+    for (const jid of participants) {
+      if (joined) {
+        logger.info('wwebjs', `Member joined ${id}: ${jid}`);
+        try {
+          db.upsertMember(jid, jid, {});
+        } catch (e) {
+          logger.logError('wwebjs', e);
+        }
+        // Welcome message (same template the dashboard/test flow uses).
+        try {
+          const { generateWelcomeMessage } = require('./admin');
+          const text = generateWelcomeMessage(jid.split('@')[0], config.GROUP_NAME);
+          if (text && client) {
+            await client.sendMessage(id, text, { mentions: [jid] });
+          }
+        } catch (e) {
+          logger.warn('wwebjs', 'Could not send welcome message: ' + e.message);
+        }
+      } else {
+        logger.info('wwebjs', `Member left ${id}: ${jid}`);
+        try {
+          db.getDb().prepare("UPDATE members SET is_active = 0, updated_at = datetime('now') WHERE jid = ?").run(jid);
+        } catch (e) {
+          logger.logError('wwebjs', e);
+        }
+      }
+    }
+  } catch (e) {
+    logger.logError('wwebjs', e);
+  }
+}
+
+// --- Connection lifecycle ----------------------------------------------------
+function scheduleReconnect() {
+  if (!shouldReconnect || !isWhatsAppEnabled()) return;
+  if (reconnectTimer) return;
+  reconnectAttempt += 1;
+  const delay = Math.min(1000 * Math.pow(2, reconnectAttempt - 1), MAX_BACKOFF_MS);
+  logger.warn('wwebjs', `Reconnecting in ${Math.round(delay / 1000)}s (attempt ${reconnectAttempt})…`);
+  setStatus({ connected: false, reason: `Disconnected — reconnecting in ${Math.round(delay / 1000)}s (attempt ${reconnectAttempt})` });
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    connect().catch((e) => logger.logError('wwebjs', e));
+  }, delay);
+  if (reconnectTimer.unref) reconnectTimer.unref();
+}
+
+function getLastQr() {
+  return lastQr ? { qr: lastQr, lastQrAt } : null;
+}
+
+// Latest pairing code issued (manually or auto-requested on connect), or
+// null when none has been issued yet.
+function getLastPairingCode() {
+  return lastPairingCode ? { code: lastPairingCode, at: lastPairingCodeAt } : null;
+}
+
+function storePairingCode(code) {
+  if (!code) return;
+  lastPairingCode = String(code);
+  lastPairingCodeAt = new Date().toISOString();
+  setStatus({ pairingCode: lastPairingCode, pairingCodeAt: lastPairingCodeAt });
+}
+
+function printQr(qr) {
+  lastQrAt = new Date().toISOString();
+  lastQr = qr; // kept in memory so the dashboard can serve it as an image
+  setStatus({ lastQrAt, connected: false, reason: 'Waiting for QR scan — QR printed in the logs below' });
+  // qrcode-terminal is a tiny zero-dependency package; the ASCII QR shows up
+  // in Render Logs where the owner can scan it with the BOT number's
+  // WhatsApp (Linked Devices → Link a Device). Never log the raw QR string.
+  try {
+    const qrcode = require('qrcode-terminal');
+    console.log('\n===== GROUP GUARDIAN — SCAN THIS QR (bot number\'s WhatsApp → Linked Devices → Link a Device) =====');
+    qrcode.generate(qr, { small: true });
+    console.log('===== QR above is valid for ~2 minutes. A fresh QR is printed automatically if it expires. =====\n');
+  } catch (e) {
+    logger.error('wwebjs', 'Could not print QR: ' + e.message);
+  }
+  logger.warn('wwebjs', 'WhatsApp QR ready — scan it with the BOT number\'s WhatsApp (Linked Devices). A pairing code is also available: POST /api/whatsapp/pairing with the bot phone number.');
+}
+
+async function connect(_opts = {}) {
+  if (!isWhatsAppEnabled()) {
+    setStatus({ connected: false, disabled: true, lastQrAt, botJid, reason: 'ENABLE_WHATSAPP is not "true" — refusing to connect. No QR, no session, no login attempted.' });
+    logger.warn('wwebjs', status.reason);
+    return { connected: false, disabled: true, reason: status.reason };
+  }
+  if (client && status.connected) {
+    return { connected: true, disabled: false, botJid, reason: 'Already connected as ' + (botJid || 'bot') };
+  }
+  if (connecting) {
+    return { connected: false, disabled: false, reason: 'Connection already in progress…' };
+  }
+  connecting = true;
+  shouldReconnect = true;
+
+  let wwebjs;
+  try {
+    wwebjs = require('whatsapp-web.js');
+  } catch (e) {
+    connecting = false;
+    setStatus({ connected: false, disabled: false, reason: 'whatsapp-web.js package not installed: ' + e.message });
+    logger.error('wwebjs', status.reason);
+    return { connected: false, disabled: false, reason: status.reason };
+  }
+
+  setStatus({ connected: false, disabled: false, reason: 'Connecting to WhatsApp… watch the logs for the QR.' });
+  logger.info('wwebjs', 'Connecting to WhatsApp Web (LocalAuth, real Chrome)…');
+
+  let next;
+  try {
+    const { Client, LocalAuth } = wwebjs;
+    next = new Client({
+      authStrategy: new LocalAuth({ dataPath: AUTH_DIR }),
+      puppeteer: { headless: true, args: PUPPETEER_ARGS },
+    });
+  } catch (e) {
+    connecting = false;
+    setStatus({ connected: false, disabled: false, reason: 'Client creation failed: ' + e.message });
+    logger.error('wwebjs', status.reason);
+    scheduleReconnect();
+    return { connected: false, disabled: false, reason: status.reason };
+  }
+  client = next;
+  connecting = false;
+
+  client.on('qr', (qr) => printQr(qr));
+
+  // The page regenerates the pairing code every ~3 min while unpaired
+  // and emits it here — keep the stored code fresh automatically.
+  // NOTE: the event name is 'code' (Events.CODE_RECEIVED in
+  // whatsapp-web.js/src/util/Constants.js), NOT 'code_received'.
+  client.on('code', (code) => {
+    storePairingCode(code);
+    logger.info('wwebjs', 'Pairing code refreshed (code event).');
+  });
+
+  client.on('authenticated', () => {
+    logger.info('wwebjs', 'WhatsApp Web session authenticated.');
+  });
+
+  client.on('ready', () => {
+    reconnectAttempt = 0;
+    try {
+      botJid = (client.info && client.info.wid && client.info.wid._serialized) || null;
+    } catch (_) {
+      botJid = null;
+    }
+    setStatus({ connected: true, disabled: false, botJid, reason: 'Connected as ' + (botJid || 'bot') });
+    setSessionStatus('connected');
+    logger.info('wwebjs', 'WhatsApp connected as ' + (botJid || 'bot') + ' — GROUP GUARDIAN is live in the group.');
+  });
+
+  client.on('auth_failure', (msg) => {
+    logger.error('wwebjs', 'Auth failure — saved session is invalid, clearing it: ' + (msg || ''));
+    botJid = null;
+    setStatus({ connected: false, botJid: null, reason: 'Auth failure — session cleared, scan a fresh QR.' });
+    setSessionStatus('disconnected');
+    clearSession();
+    // Destroy the dead client, then re-initialize for a fresh QR.
+    destroyClient().finally(() => scheduleReconnect());
+  });
+
+  client.on('disconnected', (reason) => {
+    botJid = null;
+    setStatus({ connected: false, botJid: null });
+    setSessionStatus('disconnected');
+    if (reason === 'LOGOUT') {
+      // Logged out from the phone — the saved session is dead.
+      shouldReconnect = false;
+      clearSession();
+      setStatus({ connected: false, disabled: false, reason: 'Logged out from WhatsApp — scan a fresh QR to reconnect.' });
+      logger.warn('wwebjs', 'Logged out (LOGOUT) — session cleared. A fresh QR is needed.');
+      destroyClient().catch(() => {});
+    } else {
+      logger.warn('wwebjs', `Disconnected (${reason || 'unknown'}) — reconnecting…`);
+      setStatus({ connected: false, disabled: false, reason: `Disconnected (${reason || 'unknown'}) — reconnecting…` });
+      destroyClient().finally(() => scheduleReconnect());
+    }
+  });
+
+  client.on('message', (msg) => {
+    onMessage(msg).catch((e) => logger.logError('wwebjs', e));
+  });
+
+  client.on('group_join', (notification) => {
+    onParticipantsUpdate(notification, true).catch((e) => logger.logError('wwebjs', e));
+  });
+
+  client.on('group_leave', (notification) => {
+    onParticipantsUpdate(notification, false).catch((e) => logger.logError('wwebjs', e));
+  });
+
+  try {
+    await client.initialize();
+  } catch (e) {
+    setStatus({ connected: false, disabled: false, reason: 'Initialize failed: ' + e.message });
+    logger.error('wwebjs', status.reason);
+    await destroyClient(); // kill the failed client's Chrome before retrying
+    scheduleReconnect();
+    return { connected: false, disabled: false, reason: status.reason };
+  }
+
+  // Auto pairing code: when BOT_PHONE_NUMBER is configured on the server
+  // (Render env), request a code so the owner never has to send the
+  // number again. The code is printed in the logs and served by GET
+  // /api/whatsapp/pairing. Verified 2026-11-28 that requesting a code
+  // does NOT stop the QR flow (fresh QRs keep coming), so QR and code
+  // coexist. Only after the first QR is captured, only while still
+  // unconnected, and only for THIS client (a reconnect starts its own
+  // cycle). Only 3 attempts, 20s apart: if WhatsApp's server is refusing
+  // codes (it did on 2026-11-28 after one code was issued — the page
+  // throws a bare minified error "t"), hammering it every 10s only makes
+  // a rate limit worse. The QR stays available the whole time, and the
+  // owner can request a fresh code later from the dashboard button.
+  if (config.BOT_PHONE_NUMBER) {
+    const myClient = client;
+    let attempts = 0;
+    const timer = setInterval(() => {
+      if (status.connected || client !== myClient || !myClient) { clearInterval(timer); return; }
+      if (!lastQr) return; // wait until the first QR is captured
+      attempts += 1;
+      if (attempts > 3) {
+        clearInterval(timer);
+        logger.warn('wwebjs', 'Auto pairing-code requests stopped after 3 failures — WhatsApp is refusing codes right now. The QR still works; the owner can request a code later from the dashboard.');
+        return;
+      }
+      requestPairingCode(config.BOT_PHONE_NUMBER).then((r) => {
+        if (r.ok) {
+          clearInterval(timer);
+          console.log(`\n===== GROUP GUARDIAN — PAIRING CODE (bot number +${config.BOT_PHONE_NUMBER}) =====`);
+          console.log(`===== Type this code in the bot number's WhatsApp → Linked Devices → Link a Device → "Link with phone number instead": ${r.code} =====\n`);
+        }
+      }).catch((e) => logger.logError('wwebjs', e));
+    }, 20000);
+  }
+
+  return { connected: false, disabled: false, reason: 'Connecting — watch the logs for the QR (or use pairing code).' };
+}
+
+// Destroy the current client (kills its Chrome). Safe to call when the
+// client is already dead — errors are swallowed.
+async function destroyClient() {
+  const c = client;
+  client = null;
+  if (!c) return;
+  try {
+    await c.destroy();
+  } catch (_) {
+    // Already dead — nothing to clean up.
+  }
+}
+
+async function disconnect() {
+  shouldReconnect = false;
+  if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+  await destroyClient();
+  connecting = false;
+  botJid = null;
+  setStatus({ connected: false, disabled: !isWhatsAppEnabled(), botJid: null, reason: 'Disconnected by owner' });
+  setSessionStatus('disconnected');
+  logger.info('wwebjs', 'WhatsApp disconnected by owner.');
+  return getStatus();
+}
+
+// Pairing code via whatsapp-web.js' BUILT-IN flow (v1.26+):
+// client.requestPairingCode(phone) returns the 8-char code the owner
+// types into WhatsApp (Linked Devices → Link with phone number) instead
+// of scanning the QR. Uses the official WhatsApp Web phone-linking API
+// (WAWebAltDeviceLinkingApi) — the same flow as linking WhatsApp Web by
+// phone number. Verified live 2026-11-28 (returned a real 8-char code).
+// The code is stored (lastPairingCode) and served by GET /api/whatsapp/pairing.
+async function requestPairingCode(phoneNumber) {
+  if (!isWhatsAppEnabled()) {
+    return { ok: false, reason: 'whatsapp_disabled — ENABLE_WHATSAPP is not "true"' };
+  }
+  if (!client) {
+    return { ok: false, reason: 'not_connected — call connect() first (POST /api/whatsapp/connect)' };
+  }
+  if (status.connected) {
+    return { ok: false, reason: 'already_connected as ' + (botJid || 'bot') };
+  }
+  const clean = String(phoneNumber || '').replace(/[^0-9]/g, '');
+  if (clean.length < 8 || clean.length > 15) {
+    return { ok: false, reason: 'invalid_phone_number — send the bot number in international format, e.g. 8801XXXXXXXXX' };
+  }
+  try {
+    const code = await client.requestPairingCode(clean);
+    storePairingCode(code);
+    logger.info('wwebjs', `Pairing code issued for +${clean} (valid a few minutes — type it into WhatsApp → Linked Devices → Link with phone number).`);
+    return { ok: true, code: lastPairingCode };
+  } catch (e) {
+    // WhatsApp Web's minified page code throws bare single-letter errors
+    // (observed: "t" from WAWebAltDeviceLinkingApi.startAltLinkingFlow).
+    // That is not a useful message on its own: on 2026-11-28 the library
+    // issued one real code (T6TAFV2F) and every later request failed with
+    // "t" — consistent with WhatsApp rate-limiting the pairing-code flow
+    // for this number/IP after a code is issued and never used. Say so
+    // plainly instead of returning the bare letter.
+    const raw = e && e.message ? String(e.message) : 'Unknown error';
+    logger.error('wwebjs', 'Pairing code failed: ' + raw);
+    const reason = raw.length <= 2
+      ? `WhatsApp refused the pairing-code request (page error: "${raw}") — this usually means WhatsApp is rate-limiting codes for this number right now (one code was already issued and never used). Scan the QR instead, or try a code again in a while.`
+      : raw;
+    return { ok: false, reason };
+  }
+}
+
+// Remove a member from a group.
+// - DEMO mode (WhatsApp disabled or no client): NO connection is attempted.
+//   The removal is recorded as done (simulated) so the warning engine can
+//   mark the member removed in the DB. Returns { removed: true, simulated: true }.
+// - LIVE mode (owner approved + ENABLE_WHATSAPP=true + connected client):
+//   calls the real WhatsApp Web group-participant removal.
+async function removeGroupParticipant(groupJid, memberJid) {
+  if (!isWhatsAppEnabled() || !client) {
+    logger.info('wwebjs', `Simulated group removal (WhatsApp disabled): ${memberJid} from ${groupJid} — recorded as removed, no connection attempted.`);
+    return { removed: true, simulated: true, reason: 'whatsapp_disabled' };
+  }
+  try {
+    const chat = await client.getChatById(groupJid);
+    await chat.removeParticipants([memberJid]);
+    logger.info('wwebjs', `Group removal executed for ${memberJid} in ${groupJid}.`);
+    return { removed: true, simulated: false };
+  } catch (e) {
+    logger.error('wwebjs', 'Group removal failed: ' + e.message);
+    return { removed: false, simulated: false, reason: e.message };
+  }
+}
+
+// Compatibility wrapper: route one message through the moderation engine.
+// Accepts a whatsapp-web.js Message (has .from) or a normalized object
+// ({ senderJid, text, ... }). In DEMO mode it only logs and ignores.
+async function handleIncomingMessage(msg, engineOverride) {
+  if (!isWhatsAppEnabled() || !client) {
+    logger.warn('wwebjs', 'handleIncomingMessage called while WhatsApp is disabled — message ignored (DEMO mode).');
+    return { action: 'ignored', reason: 'whatsapp_disabled' };
+  }
+  try {
+    if (msg && msg.from && (msg.body !== undefined || msg.type)) return routeMessage(msg);
+    const eng = engineOverride || getEngine();
+    const res = eng.processMessage(msg);
+    if (res.action === 'warn' && res.violation) {
+      const warnings = require('./warnings');
+      const w = warnings.issueWarning(msg.senderJid, msg.senderName, res.violation.reason, res.violation.type, 'GROUP GUARDIAN');
+      return { ...res, warning: w };
+    }
+    return res;
+  } catch (e) {
+    logger.logError('wwebjs', e);
+    return { action: 'error', reason: e.message };
+  }
+}
+
+module.exports = {
+  connect,
+  disconnect,
+  getStatus,
+  getLastQr,
+  getLastPairingCode,
+  handleIncomingMessage,
+  removeGroupParticipant,
+  requestPairingCode,
+  // Exposed for tests/verification only — not part of the public API.
+  _internals: { normalizeMessage, resolveGroupJid },
+};
