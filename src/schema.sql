@@ -75,6 +75,19 @@ CREATE TABLE IF NOT EXISTS bot_sessions (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- Baileys WhatsApp auth state (SQLite-backed, survives restarts on a
+-- persistent disk — no auth files on disk, so Render restarts cannot wipe
+-- the session by deleting files; the DB file is the single source of truth).
+-- One row per item: key 'creds' = full auth creds JSON; keys
+-- 'key:<type>:<id>' = one Signal key each. Values are JSON encoded with
+-- Baileys' BufferJSON (Uint8Array/Buffer stored as base64) — the exact
+-- format useMultiFileAuthState uses for its JSON files.
+CREATE TABLE IF NOT EXISTS wa_auth_state (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE TABLE IF NOT EXISTS message_history (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   member_jid TEXT NOT NULL,

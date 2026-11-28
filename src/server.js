@@ -90,6 +90,26 @@ function createApp(dbPath) {
   app.get('/api/removed', (req, res) => ok(res, db.listTable('removed_members', 100)));
   app.get('/api/welcome', (req, res) => ok(res, db.listTable('welcome_settings', 5)));
 
+  // --- WhatsApp live connection (guarded: baileysClient refuses unless
+  // ENABLE_WHATSAPP is exactly "true"; with it false these all no-op safely).
+  app.post('/api/whatsapp/connect', async (req, res) => {
+    if (!isWhatsAppEnabled()) return fail(res, 400, 'ENABLE_WHATSAPP is not "true" — WhatsApp connection disabled');
+    ok(res, await baileysClient.connect());
+  });
+  app.post('/api/whatsapp/disconnect', async (req, res) => {
+    ok(res, await baileysClient.disconnect());
+  });
+  // Pairing-code fallback: body { phoneNumber } (bot number, international
+  // format, e.g. 8801XXXXXXXXX). Returns the 8-char code to type into
+  // WhatsApp → Linked Devices → Link with phone number.
+  app.post('/api/whatsapp/pairing', async (req, res) => {
+    const { phoneNumber } = req.body || {};
+    if (!phoneNumber) return fail(res, 400, 'phoneNumber is required');
+    const result = await baileysClient.requestPairingCode(phoneNumber);
+    if (!result.ok) return fail(res, 400, result.reason);
+    ok(res, result);
+  });
+
   app.post('/api/warnings/reset', (req, res) => {
     const { memberJid, resetBy } = req.body || {};
     if (!memberJid) return fail(res, 400, 'memberJid is required');
@@ -111,8 +131,17 @@ if (require.main === module) {
   const app = createApp();
   const server = app.listen(config.PORT, config.HOST, () => {
     logger.info('server', `GROUP GUARDIAN dashboard listening on http://${config.HOST}:${config.PORT} (DEMO, WhatsApp ${isWhatsAppEnabled() ? 'ENABLED' : 'DISABLED'})`);
+    // LIVE mode only: connect to WhatsApp (QR is printed in the logs).
+    // With ENABLE_WHATSAPP=false this is a no-op — DEMO mode is untouched.
+    if (isWhatsAppEnabled()) {
+      baileysClient.connect().catch((e) => logger.logError('baileys', e));
+    }
   });
-  const shutdown = () => { server.close(() => { db.closeDatabase(); process.exit(0); }); };
+  const shutdown = () => {
+    baileysClient.disconnect().catch(() => {}).finally(() => {
+      server.close(() => { db.closeDatabase(); process.exit(0); });
+    });
+  };
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);
 }
