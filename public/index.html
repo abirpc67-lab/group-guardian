@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GROUP GUARDIAN — Dashboard (DEMO)</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#0b1220;--surface:#111c33;--surface2:#16233f;--text:#e8eefc;--muted:#93a4c4;--border:#22345c;--accent:#22c55e;--warn:#f59e0b;--danger:#ef4444;--info:#38bdf8}
+body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;min-height:100vh}
+aside{width:250px;background:var(--surface);border-right:1px solid var(--border);padding:18px 12px;position:sticky;top:0;height:100vh;overflow:auto;flex-shrink:0}
+aside h1{font-size:20px;color:var(--accent);margin-bottom:2px}
+aside .tag{font-size:11px;color:var(--muted);margin-bottom:16px}
+aside nav button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--text);padding:9px 10px;border-radius:8px;cursor:pointer;font-size:14px}
+aside nav button:hover,aside nav button.active{background:var(--surface2);color:var(--accent)}
+main{flex:1;padding:24px;max-width:1100px}
+.demo-badge{display:inline-block;background:var(--warn);color:#111;padding:3px 10px;border-radius:20px;font-weight:700;font-size:12px;margin-bottom:12px}
+section{display:none}
+section.active{display:block}
+h2{font-size:24px;margin-bottom:6px}
+p.sub{color:var(--muted);margin-bottom:16px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:18px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px}
+.card b{font-size:26px;display:block}
+.card span{color:var(--muted);font-size:13px}
+table{width:100%;border-collapse:collapse;background:var(--surface);border-radius:12px;overflow:hidden}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--border);font-size:14px}
+th{color:var(--muted)}
+button.btn{background:var(--accent);color:#06210f;border:0;padding:8px 14px;border-radius:8px;cursor:pointer;font-weight:600}
+button.btn.danger{background:var(--danger);color:#fff}
+button.btn.ghost{background:var(--surface2);color:var(--text);border:1px solid var(--border)}
+.toggle-row{display:flex;justify-content:space-between;align-items:center;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:10px}
+.toggle-row label{font-size:15px}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}
+pre{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px;overflow:auto;font-size:13px;white-space:pre-wrap}
+.status-ok{color:var(--accent);font-weight:700}.status-off{color:var(--warn);font-weight:700}
+@media(max-width:760px){body{flex-direction:column}aside{width:100%;height:auto;position:static}}
+</style>
+</head>
+<body>
+<aside>
+  <h1>🛡️ GROUP GUARDIAN</h1>
+  <div class="tag">Automate • Protect • Manage<br><span class="demo-badge">DEMO DATA</span></div>
+  <nav id="nav"></nav>
+</aside>
+<main>
+  <span class="demo-badge">⚠️ DEMO DATA — সব ডেটা ভুয়া / Simulated</span>
+  <div id="content"></div>
+</main>
+<script>
+const SECTIONS=[
+["overview","Overview"],["connection","WhatsApp Connection"],["group","Group Management"],
+["members","Members"],["warnings","Warning Management"],["banned","Banned Members"],
+["removed","Removed Members"],["logs","Moderation Logs"],["spam","Spam Protection"],
+["links","Link Protection"],["media","Media Protection"],["welcome","Welcome Message"],
+["rules","Group Rules"],["admins","Admin Management"],["database","Database Status"],
+["botstatus","Bot Connection Status"],["hosting","Hosting Status"],["syslogs","System Logs"],
+["settings","Bot Settings"]];
+const nav=document.getElementById('nav');
+const content=document.getElementById('content');
+let DATA={status:{},members:[],warnings:[],logs:[],settings:{},stats:{},admins:[],banned:[],removed:[]};
+SECTIONS.forEach(([id,label],i)=>{
+  const b=document.createElement('button');b.textContent=(i+1)+'. '+label;
+  b.onclick=()=>show(id,b);nav.appendChild(b);
+  const s=document.createElement('section');s.id='sec-'+id;content.appendChild(s);
+});
+function show(id,btn){
+  document.querySelectorAll('aside nav button').forEach(x=>x.classList.remove('active'));
+  if(btn)btn.classList.add('active');
+  document.querySelectorAll('main section').forEach(x=>x.classList.remove('active'));
+  document.getElementById('sec-'+id).classList.add('active');
+  render(id);
+}
+async function api(p,opts){const r=await fetch(p,opts);return r.json();}
+async function load(){
+  try{
+    DATA.status=(await api('/api/status')).data||{};
+    DATA.members=(await api('/api/members')).data||[];
+    DATA.warnings=(await api('/api/warnings')).data||[];
+    DATA.logs=(await api('/api/logs')).data||[];
+    DATA.settings=(await api('/api/settings')).data||{};
+    DATA.stats=(await api('/api/stats')).data||{};
+    DATA.admins=(await api('/api/admins')).data||[];
+    DATA.banned=(await api('/api/banned')).data||[];
+    DATA.removed=(await api('/api/removed')).data||[];
+  }catch(e){console.error(e);}
+  show('overview',nav.querySelector('button'));
+}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function badge(){return '<span class="demo-badge">DEMO DATA</span>';}
+function table(rows,cols){
+  if(!rows.length)return '<p class="sub">কোনো ডেটা নেই (DEMO)।</p>';
+  return '<table><tr>'+cols.map(c=>'<th>'+esc(c[1])+'</th>').join('')+'</tr>'+
+    rows.map(r=>'<tr>'+cols.map(c=>'<td>'+esc(r[c[0]])+'</td>').join('')+'</tr>').join('')+'</table>';
+}
+async function toggleSetting(key,checked){
+  await api('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,value:checked?'true':'false'})});
+  DATA.settings=(await api('/api/settings')).data||{};
+  render(currentSection);
+}
+function bannedWordsText(){
+  try{const a=JSON.parse(DATA.settings.banned_words||'[]');return Array.isArray(a)?a.join('\n'):'';}catch(e){return (DATA.settings.banned_words||'').split(',').join('\n');}
+}
+async function saveBannedWords(){
+  const words=document.getElementById('bwBox').value.split('\n').map(w=>w.trim()).filter(Boolean);
+  await api('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:'banned_words',value:JSON.stringify(words)})});
+  DATA.settings=(await api('/api/settings')).data||{};
+  const m=document.getElementById('bwMsg');if(m)m.textContent='Saved — '+words.length+' banned words.';
+  render(currentSection);
+}
+let currentSection='overview';
+function toggleRow(key,label){
+  const on=DATA.settings[key]==='true';
+  return '<div class="toggle-row"><label>'+esc(label)+' ('+esc(key)+')</label><input type="checkbox" '+(on?'checked':'')+' onchange="toggleSetting(\''+key+'\',this.checked)"></div>';
+}
+function render(id){
+  currentSection=id;
+  const el=document.getElementById('sec-'+id);
+  const s=DATA.stats,st=DATA.status;
+  const sec={
+  overview:`${badge()}<h2>Overview</h2><p class="sub">গ্রুপ: ${esc(st.groupName||'')} • WhatsApp: <span class="status-off">DISABLED (DEMO)</span></p>
+    <div class="cards">
+    <div class="card"><b>${st.totalMembers||0}</b><span>Total Members</span></div>
+    <div class="card"><b>${st.activeMembers||0}</b><span>Active Members</span></div>
+    <div class="card"><b>${st.totalWarnings||0}</b><span>Active Warnings</span></div>
+    <div class="card"><b>${s.spamDetections||0}</b><span>Spam Detections</span></div>
+    <div class="card"><b>${s.linkDetections||0}</b><span>Link Detections</span></div>
+    <div class="card"><b>${st.totalLogs||0}</b><span>Moderation Logs</span></div></div>
+    <h3>Recent Moderation Activity (DEMO)</h3>`+table(DATA.logs.slice(0,8),[['member_name','Member'],['action','Action'],['violation_type','Violation'],['reason','Reason'],['created_at','Time']]),
+  connection:`${badge()}<h2>WhatsApp Connection</h2><p class="sub">Status: <span class="status-off">DISABLED</span> — ENABLE_WHATSAPP is not "true". No QR, no session, no login. Integration: Baileys (lazy-loaded, disabled).</p><pre>${esc(JSON.stringify(st.whatsapp||{},null,2))}</pre>`,
+  group:`${badge()}<h2>Group Management</h2><p class="sub">Group: ${esc(st.groupName||'')} • Members: ${st.totalMembers||0} • Group calls: <b>cannot be controlled</b> (no integration supports it).</p>`+table(DATA.members,[['name','Name'],['jid','ID (DEMO)'],['is_group_admin','Group Admin'],['warning_count','Warnings']]),
+  members:`${badge()}<h2>Members</h2><p class="sub">Total: ${DATA.members.length} (DEMO)</p>`+table(DATA.members,[['name','Name'],['jid','ID (DEMO)'],['is_group_admin','Group Admin'],['is_active','Active'],['joined_at','Joined']]),
+  warnings:`${badge()}<h2>Warning Management</h2><p class="sub">3-warning system: 1/3 → 2/3 → 3/3. 3rd warning = the BOT removes the member automatically (auto-remove ON by default; turn it OFF in Bot Settings for manual admin removal).</p>`+table(DATA.warnings,[['id','ID'],['member_name','Member'],['level','Level'],['violation_type','Violation'],['reason','Reason'],['status','Status'],['action_taken','Action']]),
+  banned:`${badge()}<h2>Banned Members</h2><p class="sub">Total banned (DEMO): ${DATA.banned.length}</p>`+table(DATA.banned,[['member_name','Member'],['reason','Reason'],['banned_at','Banned At']]),
+  removed:`${badge()}<h2>Removed Members</h2><p class="sub">Total removed (DEMO): ${DATA.removed.length}</p>`+table(DATA.removed,[['member_name','Member'],['reason','Reason'],['removal_type','Type'],['removed_at','Removed At']]),
+  logs:`${badge()}<h2>Moderation Logs</h2><p class="sub">Message / Media / Link / Spam logs — use the buttons to filter (DEMO).</p>
+    <p><button class="btn ghost" onclick="loadLogs('')">All</button> <button class="btn ghost" onclick="loadLogs('media')">Media</button> <button class="btn ghost" onclick="loadLogs('link')">Link</button> <button class="btn ghost" onclick="loadLogs('spam')">Spam</button></p><br>
+    <div id="logTable">`+table(DATA.logs,[['member_name','Member'],['action','Action'],['violation_type','Violation'],['reason','Reason'],['created_at','Time']])+`</div>`,
+  spam:`${badge()}<h2>Spam Protection</h2><p class="sub">Repeat / flood / duplicate-link / media spam detection (rule-based, no AI).</p>`+toggleRow('spam_protection','Spam Protection')+toggleRow('block_media_sticker','Block Sticker Spam (via media rule)')+`<p class="sub">Flood limit: ${esc(DATA.settings.flood_limit||'')} msgs / ${esc(DATA.settings.flood_window_seconds||'')}s • Repeat limit: ${esc(DATA.settings.repeat_limit||'')}x</p>`,
+  links:`${badge()}<h2>Link Protection</h2><p class="sub">Unauthorized links are blocked for regular members; admins are exempt.</p>`+toggleRow('block_links','Block Links')+toggleRow('block_referral_links','Block Referral Links')+toggleRow('block_suspicious_promo_links','Block Suspicious Promo Links'),
+  media:`${badge()}<h2>Media Protection</h2><p class="sub">Per-type allow/block for regular members; admins exempt.</p>`+['image','video','audio','voice','document','sticker','gif'].map(t=>toggleRow('block_media_'+t,'Block '+t)).join(''),
+  welcome:`${badge()}<h2>Welcome Message</h2><p class="sub">Sent (simulated) when a new member joins.</p>`+toggleRow('welcome_enabled','Welcome Enabled')+`<pre>${esc('Welcome to {group}, {name}! This group is protected by GROUP GUARDIAN. Please read the group rules: no unauthorized links, no spam, no unauthorized media. 3 warnings (1/3 → 2/3 → 3/3) lead to removal by an admin.')}</pre>`,
+  rules:`${badge()}<h2>Group Rules</h2><p class="sub">Configurable rules (DEMO):</p><pre>1. No unauthorized website links
+2. No referral links without permission
+3. No spam
+4. No repeated messages
+5. No unauthorized photos/videos
+6. No unauthorized voice notes/documents
+7. No bad/indecent behaviour
+8. Group calls cannot be controlled by any bot
+9. Follow admin instructions</pre>`,
+  admins:`${badge()}<h2>Admin Management</h2><p class="sub">Group admins and bot admins are separate levels.</p>`+table(DATA.admins,[['name','Name'],['jid','ID (DEMO)'],['role','Role'],['level','Level']]),
+  database:`${badge()}<h2>Database Status</h2><p class="sub">SQLite engine: ${esc(st.sqliteEngine||'')} • Tables: admins, members, warnings, moderation_logs, group_settings, bot_sessions, message_history, welcome_settings, banned_members, removed_members, media_logs, link_logs, spam_logs, bot_activity_logs, system_errors (15 tables).</p><pre>${esc(JSON.stringify(s,null,2))}</pre>`,
+  botstatus:`${badge()}<h2>Bot Connection Status</h2><p class="sub">Bot is running in DEMO mode. WhatsApp: <span class="status-off">DISABLED</span>.</p><pre>${esc(JSON.stringify(st,null,2))}</pre>`,
+  hosting:`${badge()}<h2>Hosting Status</h2><p class="sub">Not deployed. Primary (planned): ${esc(st.hostingPrimary||'Enzonic Free Forever')} • Backup: ${esc(st.hostingBackup||'Google Cloud e2-micro')} • Render Free: NOT suitable (sleeps + SQLite lost).</p>`,
+  syslogs:`${badge()}<h2>System Logs</h2><p class="sub">Bot activity + system errors (DEMO).</p><div id="sysTable"><button class="btn ghost" onclick="loadSysLogs()">Load System Logs</button></div>`,
+  settings:`${badge()}<h2>Bot Settings</h2><p class="sub">Toggle a rule — it POSTs to /api/settings and takes effect in the engine immediately.</p>`+toggleRow('auto_remove_on_3rd_warning','Auto-remove on 3rd warning (default ON — bot removes member)')+toggleRow('link_protection','Link Protection')+toggleRow('spam_protection','Spam Protection')+toggleRow('badwords_protection','Bad-words Filter')+`<h3 style="margin:16px 0 8px">Banned Words</h3><p class="sub">One word per line (English, Banglish or Bengali). A regular member using any of these words gets a warning on the 1/3 → 2/3 → 3/3 ladder.</p><textarea id="bwBox" rows="8" style="width:100%;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:12px;font-size:14px">${esc(bannedWordsText())}</textarea><br><br><button class="btn" onclick="saveBannedWords()">Save Banned Words</button> <span id="bwMsg" style="color:var(--muted)"></span>`+`<pre>${esc(JSON.stringify(DATA.settings,null,2))}</pre>`
+  };
+  el.innerHTML=sec[id]||'<p>Section not found.</p>';
+}
+async function loadLogs(type){
+  const d=(await api('/api/logs'+(type?'?type='+type:''))).data||[];
+  document.getElementById('logTable').innerHTML=table(d,[['member_name','Member'],['action','Action'],['violation_type','Violation'],['reason','Reason'],['created_at','Time']]);
+}
+async function loadSysLogs(){
+  const a=(await api('/api/logs?type=activity')).data||[];
+  const e=(await api('/api/logs?type=errors')).data||[];
+  document.getElementById('sysTable').innerHTML='<h3>Activity</h3>'+table(a.slice(0,10),[['level','Level'],['component','Component'],['message','Message'],['created_at','Time']])+'<h3>Errors</h3>'+table(e.slice(0,10),[['component','Component'],['error_message','Error'],['created_at','Time']]);
+}
+load();
+</script>
+</body>
+</html>

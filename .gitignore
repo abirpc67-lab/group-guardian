@@ -1,0 +1,14 @@
+# Node.js dependencies
+node_modules/
+# SQLite databases (DEMO data lives here at runtime; never commit real data)
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+data/
+# Environment secrets
+.env
+# Logs
+*.log
+# OS
+.DS_Store
