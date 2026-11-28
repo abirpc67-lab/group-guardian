@@ -397,7 +397,7 @@ function storePairingCode(code) {
 function printQr(qr) {
   lastQrAt = new Date().toISOString();
   lastQr = qr; // kept in memory so the dashboard can serve it as an image
-  setStatus({ lastQrAt, connected: false, reason: 'Waiting for QR scan — QR printed in the logs below' });
+  setStatus({ lastQrAt, connected: false, reason: 'Waiting for QR scan — scan the QR on this page to link WhatsApp' });
   // qrcode-terminal is a tiny zero-dependency package; the ASCII QR shows up
   // in Render Logs where the owner can scan it with the BOT number's
   // WhatsApp (Linked Devices → Link a Device). Never log the raw QR string.

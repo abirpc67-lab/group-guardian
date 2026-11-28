@@ -182,8 +182,32 @@ pre{background:#120e26;border:1px solid var(--border);border-radius:12px;padding
   aside nav button{width:auto;white-space:nowrap;flex-shrink:0}
   aside nav button:hover{transform:none}
   main{padding:0 14px 32px}
-  .topbar{position:static}
+  .topbar{position:static;flex-wrap:wrap}
+  .topbar .crumb{font-size:12px}
+  .pill{font-size:11px;padding:5px 10px}
   h2{font-size:22px}
+  .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .card b{font-size:26px}
+  .connect-card{padding:16px}
+  .connect-code{font-size:26px;letter-spacing:4px}
+  .status-banner{padding:14px}
+  button.btn{min-height:44px}
+  .toggle-row{flex-wrap:wrap}
+}
+@media(max-width:480px){
+  .topbar .crumb{display:none}
+  .topbar-right{width:100%;justify-content:space-between}
+  .card{padding:14px 12px}
+  .card b{font-size:23px}
+  .sp-row{flex-direction:column;gap:2px}
+  .sp-row b{text-align:left}
+  .connect-code{font-size:22px;letter-spacing:3px}
+  .connect-qr img{border-width:6px}
+  h2{font-size:20px}
+  .status-banner{font-size:13.5px}
+}
+@media(max-width:360px){
+  .cards{grid-template-columns:1fr}
 }
 </style>
 </head>
@@ -442,12 +466,15 @@ async function showConnect(){
   box.style.display='block';
   box.innerHTML='<p class="sub">Loading…</p>';
   let statusHtml='<p class="connect-status">Status: unknown</p>';
+  // Hoisted on purpose: the QR block below uses wa — if wa lives only
+  // inside the try, the QR fails with "wa is not defined" (seen live).
+  let wa={};let connected=false;let reason='';let jid='';
   try{
     const st=(await api('/api/status')).data||{};
-    const wa=st.whatsapp||{};
-    const connected=!!wa.connected;
-    const reason=wa.reason||'';
-    const jid=wa.botJid||'';
+    wa=st.whatsapp||{};
+    connected=!!wa.connected;
+    reason=wa.reason||'';
+    jid=wa.botJid||'';
     statusHtml='<p class="connect-status">Status: '+(connected?'<span class="status-ok">● CONNECTED'+(jid?' as '+esc(jid):'')+'</span>':'<span class="status-off">● NOT CONNECTED</span>')+(reason?' — '+esc(reason):'')+'</p>';
     if(connected){box.innerHTML=statusHtml+'<p class="sub">WhatsApp is already connected — no QR needed.</p>';return;}
   }catch(e){statusHtml='<p class="connect-status">Status: could not load ('+esc(e.message||e)+')</p>';}
