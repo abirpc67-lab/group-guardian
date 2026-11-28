@@ -2,7 +2,7 @@
   "total": 22,
   "passed": 22,
   "failed": 0,
-  "date": "2026-11-28T08:37:13.275Z",
+  "date": "2026-11-28T09:09:27.232Z",
   "sqliteEngine": "better-sqlite3",
   "results": [
     {
@@ -135,7 +135,7 @@
       "id": 19,
       "name": "Welcome message on simulated join",
       "expected": "message contains member name, group name, GROUP GUARDIAN",
-      "actual": "Welcome to Online Earning BD (DEMO), Demo Member 19! 👋 This group is protected by GROUP G…",
+      "actual": "🎉 Welcome to Online Earning BD!\n\nআসসালামু আলাইকুম, Demo Member 19! 👋💚\n\nআমাদের Google Pl…",
       "pass": true
     },
     {

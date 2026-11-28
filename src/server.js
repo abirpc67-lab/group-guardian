@@ -90,6 +90,36 @@ function createApp(dbPath) {
   app.get('/api/removed', (req, res) => ok(res, db.listTable('removed_members', 100)));
   app.get('/api/welcome', (req, res) => ok(res, db.listTable('welcome_settings', 5)));
 
+  // --- Message templates (merged 20-template set): list, edit, preview,
+  // restore default. Text/enabled overrides live in group_settings as
+  // template_<id> and template_<id>_enabled.
+  app.get('/api/templates', (req, res) => {
+    const { listTemplates } = require('./messageTemplates');
+    ok(res, listTemplates());
+  });
+  app.post('/api/templates/:id', (req, res) => {
+    const { setTemplate } = require('./messageTemplates');
+    try {
+      ok(res, setTemplate(req.params.id, req.body || {}));
+    } catch (e) {
+      return fail(res, 400, e.message);
+    }
+  });
+  app.post('/api/templates/:id/reset', (req, res) => {
+    const { resetTemplate } = require('./messageTemplates');
+    try {
+      ok(res, resetTemplate(req.params.id));
+    } catch (e) {
+      return fail(res, 400, e.message);
+    }
+  });
+  app.get('/api/templates/:id/preview', (req, res) => {
+    const { previewTemplate } = require('./messageTemplates');
+    const text = previewTemplate(req.params.id);
+    if (text === null) return fail(res, 404, 'Template not found');
+    ok(res, { id: req.params.id, text });
+  });
+
   // --- WhatsApp live connection (guarded: wwebjsClient refuses unless
   // ENABLE_WHATSAPP is exactly "true"; with it false these all no-op safely).
   app.post('/api/whatsapp/connect', async (req, res) => {

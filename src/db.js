@@ -78,6 +78,10 @@ function setSettings(obj) {
   for (const [k, v] of Object.entries(obj)) out[k] = setSetting(k, v);
   return out;
 }
+function deleteSetting(key) {
+  getDb().prepare('DELETE FROM group_settings WHERE key = ?').run(key);
+  return { key, deleted: true };
+}
 
 // ---- members ----
 function upsertMember(jid, name, opts = {}) {
@@ -138,7 +142,7 @@ function listTable(table, limit = 100) {
 
 module.exports = {
   openDatabase, getDb, closeDatabase, getEngineName, getDbPath,
-  getSettings, getSetting, setSetting, setSettings,
+  getSettings, getSetting, setSetting, setSettings, deleteSetting,
   upsertMember, getMember, listMembers, isGroupAdmin, isBotAdmin,
   listWarnings, getActiveWarningCount, getWarningHistory,
   listLogs, logModeration, listTable,

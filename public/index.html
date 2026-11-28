@@ -239,6 +239,7 @@ const SECTIONS=[
 ["members","Members","🧑‍🤝‍🧑"],["warnings","Warning Management","⚠️"],["banned","Banned Members","🚫"],
 ["removed","Removed Members","🚪"],["logs","Moderation Logs","📋"],["spam","Spam Protection","🛡️"],
 ["links","Link Protection","🔗"],["media","Media Protection","🖼️"],["welcome","Welcome Message","👋"],
+["templates","Message Templates","💬"],
 ["rules","Group Rules","📜"],["admins","Admin Management","👑"],["database","Database Status","🗄️"],
 ["botstatus","Bot Connection Status","🤖"],["hosting","Hosting Status","☁️"],["syslogs","System Logs","📟"],
 ["settings","Bot Settings","⚙️"]];
@@ -267,6 +268,7 @@ async function load(){
     DATA.warnings=(await api('/api/warnings')).data||[];
     DATA.logs=(await api('/api/logs')).data||[];
     DATA.settings=(await api('/api/settings')).data||{};
+    DATA.templates=(await api('/api/templates')).data||[];
     DATA.stats=(await api('/api/stats')).data||{};
     DATA.admins=(await api('/api/admins')).data||[];
     DATA.banned=(await api('/api/banned')).data||[];
@@ -398,6 +400,49 @@ function toggleRow(key,label){
   const on=DATA.settings[key]==='true';
   return '<div class="toggle-row"><label>'+esc(label)+' <small>('+esc(key)+')</small></label><input type="checkbox" '+(on?'checked':'')+' onchange="toggleSetting(\''+key+'\',this.checked)"></div>';
 }
+// --- Message Templates (merged 20-template set) ---
+function templatesSection(){
+  const list=DATA.templates||[];
+  let h='<h2>Message Templates</h2><p class="sub">20 merged templates — your 20 + the repo set (group-calls rule added as rule 9). Edit the text, enable/disable, preview with sample data, or restore the default. Changes take effect immediately.</p>';
+  if(!list.length) return h+'<p class="sub">Loading…</p>';
+  const groups={};
+  for(const t of list){(groups[t.group]=groups[t.group]||[]).push(t);}
+  for(const g of Object.keys(groups)){
+    h+='<h3 style="margin:16px 0 8px">'+esc(g)+'</h3>';
+    for(const t of groups[g]){
+      h+='<div class="card" style="margin-bottom:12px"><b>'+esc(t.name)+'</b> <span style="color:var(--muted)">('+esc(t.id)+')</span><br><span style="color:var(--muted)">'+esc(t.description||'')+'</span>'
+        +'<div class="toggle-row"><label>Enabled</label><input type="checkbox" '+(t.enabled?'checked':'')+' onchange="toggleTemplate(\''+t.id+'\',this.checked)"></div>'
+        +'<textarea id="tpl-'+t.id+'" rows="8" style="width:100%">'+esc(t.text||'')+'</textarea><br><br>'
+        +'<button class="btn" onclick="saveTemplate(\''+t.id+'\')">💾 Save</button> '
+        +'<button class="btn ghost" onclick="previewTemplate(\''+t.id+'\')">👁 Preview</button> '
+        +'<button class="btn ghost" onclick="resetTemplate(\''+t.id+'\')">↺ Restore Default</button> '
+        +'<span id="tplMsg-'+t.id+'" style="color:var(--muted)"></span>'
+        +(t.isDefault?'':' <span style="color:var(--accent)">• customized</span>')
+        +'<pre id="tplPrev-'+t.id+'" style="display:none;margin-top:10px;white-space:pre-wrap"></pre></div>';
+    }
+  }
+  return h;
+}
+async function refreshTemplates(){DATA.templates=(await api('/api/templates')).data||[];render('templates');}
+async function saveTemplate(id){
+  const ta=document.getElementById('tpl-'+id);
+  await api('/api/templates/'+id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:ta.value})});
+  await refreshTemplates();
+  const m=document.getElementById('tplMsg-'+id);if(m)m.textContent='Saved ✓';
+}
+async function toggleTemplate(id,checked){
+  await api('/api/templates/'+id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled:checked})});
+  await refreshTemplates();
+}
+async function previewTemplate(id){
+  const r=await api('/api/templates/'+id+'/preview');
+  const el=document.getElementById('tplPrev-'+id);
+  if(el){el.style.display='block';el.textContent=(r.data&&r.data.text)||'Preview failed';}
+}
+async function resetTemplate(id){
+  await api('/api/templates/'+id+'/reset',{method:'POST'});
+  await refreshTemplates();
+}
 function render(id){
   currentSection=id;
   const el=document.getElementById('sec-'+id);
@@ -431,7 +476,8 @@ function render(id){
   spam:`${badge()}<h2>Spam Protection</h2><p class="sub">Repeat / flood / duplicate-link / media spam detection (rule-based, no AI).</p>`+toggleRow('spam_protection','Spam Protection')+toggleRow('block_media_sticker','Block Sticker Spam (via media rule)')+`<p class="sub">Flood limit: ${esc(DATA.settings.flood_limit||'')} msgs / ${esc(DATA.settings.flood_window_seconds||'')}s • Repeat limit: ${esc(DATA.settings.repeat_limit||'')}x</p>`,
   links:`${badge()}<h2>Link Protection</h2><p class="sub">Unauthorized links are blocked for regular members; admins are exempt.</p>`+toggleRow('block_links','Block Links')+toggleRow('block_referral_links','Block Referral Links')+toggleRow('block_suspicious_promo_links','Block Suspicious Promo Links'),
   media:`${badge()}<h2>Media Protection</h2><p class="sub">Per-type allow/block for regular members; admins exempt.</p>`+['image','video','audio','voice','document','sticker','gif'].map(t=>toggleRow('block_media_'+t,'Block '+t)).join(''),
-  welcome:`${badge()}<h2>Welcome Message</h2><p class="sub">Sent (simulated) when a new member joins.</p>`+toggleRow('welcome_enabled','Welcome Enabled')+`<pre>${esc('Welcome to {group}, {name}! This group is protected by GROUP GUARDIAN. Please read the group rules: no unauthorized links, no spam, no unauthorized media. 3 warnings (1/3 → 2/3 → 3/3) lead to removal by an admin.')}</pre>`,
+  welcome:`${badge()}<h2>Welcome Message</h2><p class="sub">Sent when a new member joins. The text lives in 💬 Message Templates → welcome — edit it there.</p>`+toggleRow('template_welcome_enabled','Welcome Enabled'),
+  templates:templatesSection(),
   rules:`${badge()}<h2>Group Rules</h2><p class="sub">Configurable rules (DEMO):</p><pre>1. No unauthorized website links
 2. No referral links without permission
 3. No spam

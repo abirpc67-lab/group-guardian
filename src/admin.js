@@ -48,11 +48,22 @@ function authorizeAdminCommand(senderJid, command) {
 }
 
 function generateWelcomeMessage(memberName, groupName) {
-  const row = db.getDb().prepare('SELECT * FROM welcome_settings ORDER BY id DESC LIMIT 1').get();
-  const template = (row && row.message_template) || require('./config').config.WELCOME_TEMPLATE;
-  const enabled = row ? row.enabled === 1 : true;
-  if (!enabled) return null;
-  return template.replace('{name}', memberName).replace('{group}', groupName || 'Online Earning BD (DEMO)');
+  // Merged templates (src/messageTemplates.js) own the welcome text now;
+  // the Dashboard edits it under 💬 Message Templates → welcome.
+  try {
+    const { renderTemplate } = require('./messageTemplates');
+    const text = renderTemplate('welcome', { member_name: memberName, group_name: groupName || 'Online Earning BD' });
+    if (text) return text;
+    return null; // welcome template disabled — do not send anything
+  } catch (e) {
+    // Fallback to the legacy welcome_settings / config path if the
+    // templates module cannot load (e.g. DB not ready yet).
+    const row = db.getDb().prepare('SELECT * FROM welcome_settings ORDER BY id DESC LIMIT 1').get();
+    const template = (row && row.message_template) || require('./config').config.WELCOME_TEMPLATE;
+    const enabled = row ? row.enabled === 1 : true;
+    if (!enabled) return null;
+    return template.replace('{name}', memberName).replace('{group}', groupName || 'Online Earning BD (DEMO)');
+  }
 }
 
 module.exports = { hashPassword, createAdmin, verifyAdmin, listAdmins, authorizeAdminCommand, generateWelcomeMessage };

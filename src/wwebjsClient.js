@@ -289,17 +289,34 @@ async function routeMessage(msg) {
   } catch (e) {
     logger.logError('wwebjs', e);
   }
+  // Delete the offending message first, and record whether it worked —
+  // the warning text must never claim a deletion that failed (rule 8).
+  let deleted = false;
   try {
     await msg.delete(true); // delete for everyone (needs bot = group admin)
+    deleted = true;
   } catch (e) {
     logger.warn('wwebjs', 'Could not delete violating message (bot may not be group admin): ' + e.message);
   }
   try {
-    const level = (w && w.level) || '?/3';
-    const mention = norm.senderJid.split('@')[0];
-    await client.sendMessage(norm.remoteJid, `⚠️ Warning ${level} — @${mention}: ${result.violation.reason}`, {
-      mentions: [norm.senderJid],
+    const { renderTemplate, pickWarningTemplate } = require('./messageTemplates');
+    const count = (w && w.count) || 1;
+    const tplId = pickWarningTemplate(count, result.violation.type);
+    const actionTaken = count >= 3
+      ? (w && w.removed ? 'Removed from group' : 'Removal pending — admin action needed')
+      : (deleted ? 'Message deleted' : 'Delete failed — message may still be visible');
+    const text = renderTemplate(tplId, {
+      member_name: norm.senderName || norm.senderJid.split('@')[0],
+      violation_reason: result.violation.reason,
+      warning_count: count,
+      action_taken: actionTaken,
+      media_type: result.violation.detail || '',
     });
+    if (text) {
+      await client.sendMessage(norm.remoteJid, text, {
+        mentions: [norm.senderJid],
+      });
+    }
   } catch (e) {
     logger.warn('wwebjs', 'Could not send warning message: ' + e.message);
   }
@@ -313,6 +330,17 @@ async function onMessage(msg) {
     if (msg.from === 'status@broadcast') return; // ignore status broadcasts
     if (!msg.from.endsWith('@g.us')) return; // group moderation only
     if (!resolveGroupJid(msg.from)) return; // only the configured group
+    // /rules — any member can ask for the group rules (merged templates).
+    if (msg.body && String(msg.body).trim() === '/rules') {
+      try {
+        const { renderTemplate } = require('./messageTemplates');
+        const text = renderTemplate('rules', {});
+        if (text) await client.sendMessage(msg.from, text);
+      } catch (e) {
+        logger.warn('wwebjs', 'Could not send rules: ' + e.message);
+      }
+      return;
+    }
     await refreshGroupMeta(false);
     await routeMessage(msg);
   } catch (e) {
@@ -354,6 +382,20 @@ async function onParticipantsUpdate(notification, joined) {
           db.getDb().prepare("UPDATE members SET is_active = 0, updated_at = datetime('now') WHERE jid = ?").run(jid);
         } catch (e) {
           logger.logError('wwebjs', e);
+        }
+        // Member-left notice (merged template; skips itself if disabled).
+        try {
+          const { renderTemplate } = require('./messageTemplates');
+          const row = db.getDb().prepare('SELECT COUNT(*) AS c FROM members WHERE is_active = 1').get();
+          const text = renderTemplate('member_left', {
+            member_name: jid.split('@')[0],
+            total_members: row ? row.c : '',
+          });
+          if (text && client) {
+            await client.sendMessage(id, text, { mentions: [jid] });
+          }
+        } catch (e) {
+          logger.warn('wwebjs', 'Could not send member-left message: ' + e.message);
         }
       }
     }
@@ -780,6 +822,24 @@ async function connect(_opts = {}) {
     setStatus({ connected: true, disabled: false, botJid, reason: 'Connected as ' + (botJid || 'bot') });
     setSessionStatus('connected');
     logger.info('wwebjs', 'WhatsApp connected as ' + (botJid || 'bot') + ' — GROUP GUARDIAN is live in the group.');
+    // Bot-online announcement (merged template bot_online; OFF by default
+    // so restarts do not spam the group — enable it from the Dashboard).
+    try {
+      const { renderTemplate } = require('./messageTemplates');
+      const text = renderTemplate('bot_online', {
+        bot_status: 'Online',
+        monitoring_status: 'Active',
+        database_status: 'Connected',
+        spam_status: 'Active',
+        link_status: 'Active',
+      });
+      const gid = config.GROUP_JID;
+      if (text && gid && !String(gid).includes('DEMO')) {
+        client.sendMessage(gid, text).catch(() => {});
+      }
+    } catch (_) {
+      // Never break the connect flow on a template failure.
+    }
   });
 
   client.on('auth_failure', (msg) => {
