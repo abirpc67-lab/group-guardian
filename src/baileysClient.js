@@ -21,7 +21,10 @@
 const { config, isWhatsAppEnabled } = require('./config');
 const logger = require('./logger');
 
-const BROWSER_IDENTITY = ['GROUP GUARDIAN', 'Chrome', '1.0'];
+// Standard Chrome identity. WhatsApp rejected the link while the client
+// announced itself as "GROUP GUARDIAN" (official WhatsApp Web linked fine
+// from the same phone on 2026-11-28), so identify as plain Chrome.
+const BROWSER_IDENTITY = ['Chrome (Windows)', 'Chrome', '140.0.6099.109'];
 const SESSION_ID = 'main';
 const MAX_BACKOFF_MS = 5 * 60 * 1000; // ~5 min
 const QR_TIMEOUT_MS = 120 * 1000; // 2 min per QR — owner gets time to scan
@@ -438,7 +441,7 @@ async function connect(_opts = {}) {
   const cachedKeys = makeCacheableSignalKeyStore(auth.state.keys, makeBaileysLogger());
 
   setStatus({ connected: false, disabled: false, reason: 'Connecting to WhatsApp… watch the logs for the QR.' });
-  logger.info('baileys', 'Connecting to WhatsApp (SQLite auth state, browser: GROUP GUARDIAN)…');
+  logger.info('baileys', 'Connecting to WhatsApp (SQLite auth state, browser: Chrome)…');
 
   try {
     sock = makeWASocket({
