@@ -7,131 +7,168 @@
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 :root{
-  --bg:#070d1a;--bg2:#0b1220;--surface:#101a2e;--surface2:#16233f;--surface3:#1b2c4e;
-  --text:#eef2fb;--muted:#93a4c4;--muted2:#6b7d9f;
-  --border:#1e2f52;--border2:#2a3f68;
-  --accent:#22c55e;--accent2:#10b981;--accent-soft:rgba(34,197,94,.14);
+  --bg:#0b0918;--bg2:#100d24;--surface:#171230;--surface2:#1e183f;--surface3:#2a2060;
+  --text:#f5f3ff;--muted:#a49ec7;--muted2:#7d76a6;
+  --border:#2b2352;--border2:#3d3272;
+  --accent:#8b5cf6;--accent2:#d946ef;--gold:#fbbf24;--accent-soft:rgba(139,92,246,.16);
   --warn:#f59e0b;--warn-soft:rgba(245,158,11,.14);
-  --danger:#ef4444;--danger-soft:rgba(239,68,68,.12);
-  --info:#38bdf8;--info-soft:rgba(56,189,248,.12);
-  --grad:linear-gradient(135deg,#22c55e 0%,#10b981 55%,#0ea5e9 100%);
-  --shadow:0 10px 30px rgba(0,0,0,.35);
-  --r:14px;
+  --danger:#f43f5e;--danger-soft:rgba(244,63,94,.12);
+  --info:#22d3ee;--info-soft:rgba(34,211,238,.12);
+  --ok:#34d399;--ok-soft:rgba(52,211,153,.14);
+  --grad:linear-gradient(135deg,#7c3aed 0%,#c026d3 55%,#e879f9 100%);
+  --grad-gold:linear-gradient(135deg,#f59e0b,#fbbf24);
+  --shadow:0 12px 32px rgba(5,2,20,.45);
+  --r:16px;
 }
 html{scrollbar-color:var(--border2) transparent}
 body{
   background:
-    radial-gradient(900px 500px at 85% -10%,rgba(34,197,94,.10),transparent 60%),
-    radial-gradient(700px 420px at -10% 110%,rgba(56,189,248,.08),transparent 60%),
+    radial-gradient(900px 520px at 85% -10%,rgba(139,92,246,.22),transparent 60%),
+    radial-gradient(720px 460px at -10% 105%,rgba(217,70,239,.14),transparent 60%),
+    radial-gradient(520px 320px at 50% 120%,rgba(251,191,36,.07),transparent 60%),
     var(--bg);
   color:var(--text);
   font-family:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;
-  display:flex;min-height:100vh;line-height:1.5;
+  display:flex;min-height:100vh;line-height:1.55;
 }
 /* ---------- Sidebar ---------- */
 aside{
-  width:264px;flex-shrink:0;position:sticky;top:0;height:100vh;overflow:auto;
-  background:linear-gradient(180deg,#0d1730 0%,#0a1224 100%);
-  border-right:1px solid var(--border);padding:20px 14px 24px;
+  width:272px;flex-shrink:0;position:sticky;top:0;height:100vh;overflow:auto;
+  background:linear-gradient(180deg,#150f31 0%,#0d0a1f 100%);
+  border-right:1px solid var(--border);padding:22px 14px 24px;
 }
-.logo{display:flex;align-items:center;gap:12px;padding:4px 6px 16px;border-bottom:1px solid var(--border);margin-bottom:16px}
+.logo{display:flex;align-items:center;gap:12px;padding:4px 6px 18px;border-bottom:1px solid var(--border);margin-bottom:18px}
 .logo-mark{
-  width:44px;height:44px;border-radius:12px;flex-shrink:0;display:flex;align-items:center;justify-content:center;
-  font-size:22px;background:var(--grad);box-shadow:0 6px 18px rgba(34,197,94,.35);
+  width:46px;height:46px;border-radius:14px;flex-shrink:0;display:flex;align-items:center;justify-content:center;
+  font-size:23px;background:var(--grad);box-shadow:0 8px 22px rgba(192,38,211,.45);
 }
-.logo h1{font-size:17px;letter-spacing:.4px;line-height:1.2;background:linear-gradient(90deg,#fff,#a7f3c9);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.logo h1{font-size:17px;letter-spacing:.4px;line-height:1.2;background:linear-gradient(90deg,#fff,#e9d5ff 60%,#fbbf24);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
 .logo .tag{font-size:10.5px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-top:2px}
 .menu-label{font-size:10.5px;letter-spacing:2.2px;color:var(--muted2);text-transform:uppercase;padding:0 10px;margin:2px 0 8px}
 aside nav button{
-  display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;
-  color:#c6d2e8;padding:9px 10px;border-radius:10px;cursor:pointer;font-size:13.5px;font-weight:500;
+  display:flex;align-items:center;gap:11px;width:100%;text-align:left;background:none;border:0;
+  color:#cfc8f2;padding:9px 10px;border-radius:12px;cursor:pointer;font-size:13.5px;font-weight:500;
   transition:background .15s,color .15s,transform .15s;
 }
-aside nav button .ico{font-size:15px;width:20px;text-align:center;flex-shrink:0}
+aside nav button .ico{
+  font-size:15px;width:32px;height:32px;flex-shrink:0;display:flex;align-items:center;justify-content:center;
+  background:rgba(139,92,246,.13);border:1px solid rgba(139,92,246,.18);border-radius:9px;
+}
 aside nav button:hover{background:var(--surface2);color:#fff;transform:translateX(2px)}
-aside nav button.active{background:linear-gradient(90deg,rgba(34,197,94,.22),rgba(16,185,129,.08));color:#4ade80;box-shadow:inset 2px 0 0 var(--accent)}
+aside nav button.active{background:linear-gradient(90deg,rgba(139,92,246,.30),rgba(217,70,239,.10));color:#f3e8ff;box-shadow:inset 2px 0 0 var(--accent2)}
+aside nav button.active .ico{background:var(--grad);border-color:transparent}
+.side-foot{margin-top:20px;padding:14px 10px 0;border-top:1px solid var(--border);font-size:11.5px;color:var(--muted2);line-height:1.8}
+.side-foot b{color:var(--muted)}
 /* ---------- Main ---------- */
 main{flex:1;padding:0 28px 40px;max-width:1180px;min-width:0}
 .topbar{
   position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:12px;
-  padding:14px 0;margin-bottom:6px;
-  background:linear-gradient(180deg,var(--bg) 70%,transparent);
+  padding:14px 4px;margin:0 -4px 6px;
+  background:rgba(11,9,24,.82);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border);
 }
 .topbar .crumb{font-size:13px;color:var(--muted)}
 .topbar .crumb b{color:var(--text);font-size:14px}
 .topbar-right{display:flex;align-items:center;gap:10px}
-.pill{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;font-size:12px;font-weight:700;letter-spacing:.3px}
-.pill-off{background:var(--warn-soft);color:#fbbf24;border:1px solid rgba(245,158,11,.35)}
-.pill-on{background:var(--accent-soft);color:#4ade80;border:1px solid rgba(34,197,94,.35)}
-.demo-badge{display:inline-block;background:linear-gradient(90deg,#f59e0b,#fbbf24);color:#1c1005;padding:4px 12px;border-radius:999px;font-weight:800;font-size:11.5px;letter-spacing:.4px;box-shadow:0 4px 14px rgba(245,158,11,.3)}
-.demo-note{margin:6px 0 18px;font-size:13px;color:var(--muted)}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:700;letter-spacing:.3px}
+.pill-off{background:var(--warn-soft);color:#fbbf24;border:1px solid rgba(245,158,11,.4)}
+.pill-on{background:var(--ok-soft);color:#6ee7b7;border:1px solid rgba(52,211,153,.4)}
+.pill .dot{width:8px;height:8px;border-radius:50%;background:currentColor;animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.8)}}
+.demo-badge{display:inline-block;background:var(--grad-gold);color:#231303;padding:5px 13px;border-radius:999px;font-weight:800;font-size:11.5px;letter-spacing:.4px;box-shadow:0 4px 14px rgba(245,158,11,.35)}
+.demo-note{margin:8px 0 18px;font-size:13.5px;color:var(--muted);background:var(--warn-soft);border:1px solid rgba(245,158,11,.3);border-radius:12px;padding:10px 14px}
 .demo-note b{color:#fbbf24}
 section{display:none;animation:fade .25s ease}
 section.active{display:block}
 @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
-h2{font-size:26px;margin-bottom:4px;letter-spacing:-.3px}
+h2{font-size:28px;margin-bottom:4px;letter-spacing:-.3px;font-weight:800}
+h2::after{content:'';display:block;width:56px;height:4px;border-radius:4px;background:var(--grad);margin-top:10px}
 h3{font-size:16px;margin:18px 0 10px}
 p.sub{color:var(--muted);margin-bottom:16px;font-size:14px}
 /* ---------- Stat cards ---------- */
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:20px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:14px;margin-bottom:20px}
 .card{
-  position:relative;overflow:hidden;background:linear-gradient(180deg,var(--surface),#0d1730);
+  position:relative;overflow:hidden;background:linear-gradient(180deg,var(--surface),#120e26);
   border:1px solid var(--border);border-radius:var(--r);padding:18px 16px 16px;
   box-shadow:var(--shadow);transition:transform .15s,border-color .15s;
 }
 .card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:var(--grad);opacity:.9}
+.card:nth-child(2)::before{background:linear-gradient(90deg,#34d399,#22d3ee)}
+.card:nth-child(3)::before{background:linear-gradient(90deg,#f59e0b,#fbbf24)}
+.card:nth-child(4)::before{background:linear-gradient(90deg,#f43f5e,#fb7185)}
+.card:nth-child(5)::before{background:linear-gradient(90deg,#22d3ee,#818cf8)}
+.card:nth-child(6)::before{background:linear-gradient(90deg,#e879f9,#a78bfa)}
 .card:hover{transform:translateY(-3px);border-color:var(--border2)}
-.card b{font-size:30px;display:block;line-height:1.1;background:linear-gradient(90deg,#fff,#a7f3c9);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.card .ic{font-size:20px;display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:11px;background:rgba(139,92,246,.14);border:1px solid rgba(139,92,246,.2);margin-bottom:10px}
+.card b{font-size:32px;display:block;line-height:1.1;background:linear-gradient(90deg,#fff,#ddd6fe);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
 .card span{color:var(--muted);font-size:12.5px;letter-spacing:.4px;text-transform:uppercase}
 /* ---------- Tables ---------- */
 .table-wrap{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);overflow:auto;box-shadow:var(--shadow)}
 table{width:100%;border-collapse:collapse;min-width:560px}
 th,td{padding:11px 14px;text-align:left;font-size:13.5px}
-th{color:var(--muted);font-size:11px;letter-spacing:1.4px;text-transform:uppercase;border-bottom:1px solid var(--border);background:rgba(255,255,255,.02);position:sticky;top:0}
-td{border-bottom:1px solid rgba(30,47,82,.6)}
+th{color:#c4b5fd;font-size:11px;letter-spacing:1.4px;text-transform:uppercase;border-bottom:1px solid var(--border);background:rgba(139,92,246,.07);position:sticky;top:0}
+td{border-bottom:1px solid rgba(43,35,82,.7)}
 tr:last-child td{border-bottom:0}
 tbody tr{transition:background .12s}
-tbody tr:hover{background:rgba(56,189,248,.05)}
+tbody tr:hover{background:rgba(139,92,246,.07)}
 /* ---------- Buttons / forms ---------- */
 button.btn{
-  background:var(--grad);color:#04160b;border:0;padding:9px 16px;border-radius:10px;cursor:pointer;
-  font-weight:700;font-size:13.5px;box-shadow:0 6px 16px rgba(34,197,94,.28);transition:transform .12s,box-shadow .12s,filter .12s;
+  background:var(--grad);color:#fff;border:0;padding:9px 16px;border-radius:11px;cursor:pointer;
+  font-weight:700;font-size:13.5px;box-shadow:0 6px 18px rgba(192,38,211,.35);transition:transform .12s,box-shadow .12s,filter .12s;
 }
-button.btn:hover{transform:translateY(-1px);filter:brightness(1.08)}
+button.btn:hover{transform:translateY(-1px);filter:brightness(1.1)}
 button.btn:active{transform:none}
-button.btn.danger{background:linear-gradient(135deg,#ef4444,#dc2626);color:#fff;box-shadow:0 6px 16px rgba(239,68,68,.28)}
+button.btn.danger{background:linear-gradient(135deg,#f43f5e,#e11d48);color:#fff;box-shadow:0 6px 16px rgba(244,63,94,.3)}
 button.btn.ghost{background:var(--surface2);color:var(--text);border:1px solid var(--border2);box-shadow:none}
-button.btn.ghost:hover{border-color:var(--info);color:#fff}
-.toggle-row{display:flex;justify-content:space-between;align-items:center;gap:12px;background:linear-gradient(180deg,var(--surface),#0d1730);border:1px solid var(--border);border-radius:12px;padding:13px 16px;margin-bottom:10px;box-shadow:var(--shadow)}
+button.btn.ghost:hover{border-color:var(--accent2);color:#fff}
+.toggle-row{display:flex;justify-content:space-between;align-items:center;gap:12px;background:linear-gradient(180deg,var(--surface),#120e26);border:1px solid var(--border);border-radius:12px;padding:13px 16px;margin-bottom:10px;box-shadow:var(--shadow)}
 .toggle-row label{font-size:14.5px;font-weight:500}
 .toggle-row label small{color:var(--muted);font-weight:400}
-input[type=checkbox]{width:22px;height:22px;accent-color:var(--accent);cursor:pointer;flex-shrink:0}
-textarea{width:100%;background:#0a1428;color:var(--text);border:1px solid var(--border);border-radius:12px;padding:12px;font-size:14px;font-family:inherit;resize:vertical}
-textarea:focus{outline:2px solid rgba(34,197,94,.5);border-color:var(--accent)}
-pre{background:#0a1428;border:1px solid var(--border);border-radius:12px;padding:16px;overflow:auto;font-size:12.5px;line-height:1.6;white-space:pre-wrap;font-family:ui-monospace,'SF Mono',Consolas,monospace;color:#c9d6ef}
-.status-ok{color:#4ade80;font-weight:700}.status-off{color:#fbbf24;font-weight:700}
+input[type=checkbox]{appearance:none;-webkit-appearance:none;width:48px;height:27px;border-radius:999px;background:#2b2352;border:1px solid var(--border2);position:relative;cursor:pointer;flex-shrink:0;transition:background .2s}
+input[type=checkbox]::after{content:'';position:absolute;top:2px;left:2px;width:21px;height:21px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+input[type=checkbox]:checked{background:var(--grad)}
+input[type=checkbox]:checked::after{transform:translateX(21px)}
+textarea{width:100%;background:#120e26;color:var(--text);border:1px solid var(--border);border-radius:12px;padding:12px;font-size:14px;font-family:inherit;resize:vertical}
+textarea:focus{outline:2px solid rgba(139,92,246,.5);border-color:var(--accent)}
+pre{background:#120e26;border:1px solid var(--border);border-radius:12px;padding:16px;overflow:auto;font-size:12.5px;line-height:1.6;white-space:pre-wrap;font-family:ui-monospace,'SF Mono',Consolas,monospace;color:#d6cdf5}
+.status-ok{color:#6ee7b7;font-weight:700}.status-off{color:#fbbf24;font-weight:700}
 .empty{padding:18px;color:var(--muted);font-size:14px}
 /* ---------- Connect WhatsApp card ---------- */
-.connect-card{background:linear-gradient(180deg,var(--surface),#0d1730);border:1px solid var(--border2);border-radius:var(--r);padding:20px;box-shadow:var(--shadow);margin-bottom:20px}
-.connect-card h3{margin:0 0 6px;font-size:18px}
+.connect-card{position:relative;overflow:hidden;background:linear-gradient(180deg,#1d1539,#120e26);border:1px solid var(--border2);border-radius:var(--r);padding:22px;box-shadow:var(--shadow);margin-bottom:20px}
+.connect-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,#8b5cf6,#d946ef,#fbbf24)}
+.connect-card h3{margin:0 0 6px;font-size:19px}
 .connect-card p{color:var(--muted);font-size:14px;margin-bottom:14px}
-.connect-card .btn-big{padding:12px 22px;font-size:15px}
+.connect-card .btn-big{padding:13px 24px;font-size:15px}
 .connect-box{margin-top:16px;border-top:1px solid var(--border);padding-top:16px}
 .connect-status{font-size:14px;margin-bottom:12px}
 .connect-qr{text-align:center}
-.connect-qr img{width:320px;max-width:100%;height:auto;border:10px solid #fff;border-radius:12px;background:#fff}
-.connect-code{font-size:34px;font-weight:800;letter-spacing:6px;text-align:center;background:#0a1428;border:1px dashed var(--border2);border-radius:12px;padding:14px;margin:12px 0}
+.connect-qr img{width:320px;max-width:100%;height:auto;border:10px solid #fff;border-radius:14px;background:#fff;box-shadow:0 0 0 4px rgba(139,92,246,.3),0 20px 50px rgba(0,0,0,.5)}
+.connect-code{font-size:34px;font-weight:800;letter-spacing:6px;text-align:center;background:#120e26;border:1px dashed var(--border2);border-radius:12px;padding:14px;margin:12px 0;color:#f3e8ff}
 .connect-err{color:#fbbf24;background:var(--warn-soft);border:1px solid rgba(245,158,11,.35);border-radius:10px;padding:12px 14px;font-size:14px}
 .connect-note{color:var(--muted);font-size:13px;text-align:center;margin-top:10px}
+/* Status banner — plain-language "what is happening / what to do next" */
+.status-banner{display:flex;gap:14px;align-items:flex-start;border-radius:var(--r);padding:16px 18px;margin-bottom:20px;box-shadow:var(--shadow);font-size:14.5px;line-height:1.6}
+.status-banner .sb-ico{font-size:24px;line-height:1.2;flex-shrink:0}
+.status-banner b{font-size:15.5px}
+.status-banner.warn{background:linear-gradient(180deg,rgba(245,158,11,.16),rgba(245,158,11,.06));border:1px solid rgba(245,158,11,.4)}
+.status-banner.ok{background:linear-gradient(180deg,rgba(52,211,153,.16),rgba(52,211,153,.06));border:1px solid rgba(52,211,153,.4)}
+.status-banner p{color:var(--muted)}
+.status-banner p b{color:var(--text)}
+/* Numbered steps (Connect card) */
+.steps{margin:0 0 14px;padding:0;list-style:none;counter-reset:step}
+.steps li{counter-increment:step;display:flex;gap:12px;align-items:flex-start;padding:9px 0;font-size:14.5px;color:var(--muted)}
+.steps li::before{content:counter(step);flex-shrink:0;width:26px;height:26px;border-radius:50%;background:var(--grad);color:#fff;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center;margin-top:1px}
+.steps li b{color:var(--text)}
 /* Valid-time line (QR / pairing code) on the WhatsApp Connection page */
-.valid-line{background:linear-gradient(180deg,var(--surface),#0d1730);border:1px solid var(--border2);border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.9;margin:12px 0}
+.valid-line{background:linear-gradient(180deg,var(--surface),#120e26);border:1px solid var(--border2);border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.9;margin:12px 0}
 .valid-line b{color:#fff}
-.valid-line .cd{font-weight:700;color:#4ade80}
+.valid-line .cd{font-weight:700;color:#e879f9}
 @media(max-width:820px){
   body{flex-direction:column}
   aside{width:100%;height:auto;position:static;padding:14px 12px}
   .logo{border-bottom:0;padding-bottom:8px;margin-bottom:6px}
   .menu-label{display:none}
+  .side-foot{display:none}
   aside nav{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
   aside nav button{width:auto;white-space:nowrap;flex-shrink:0}
   aside nav button:hover{transform:none}
@@ -149,12 +186,13 @@ pre{background:#0a1428;border:1px solid var(--border);border-radius:12px;padding
   </div>
   <div class="menu-label">Dashboard Menu</div>
   <nav id="nav"></nav>
+  <div class="side-foot">☁️ <b>Render • Singapore</b><br>Starter $7/mo — always on<br>🛡️ Bot: WhatsApp Web<br>👥 Group: Online Earning BD</div>
 </aside>
 <main>
   <div class="topbar">
     <div class="crumb">GROUP GUARDIAN / <b id="crumb">Overview</b></div>
     <div class="topbar-right">
-      <span class="pill pill-off" id="waPill">● WhatsApp: DISABLED</span>
+      <span class="pill pill-off" id="waPill"><span class="dot"></span>WhatsApp: DISABLED</span>
       <button class="btn ghost" onclick="load()">↻ Refresh</button>
     </div>
   </div>
@@ -201,10 +239,37 @@ async function load(){
     DATA.banned=(await api('/api/banned')).data||[];
     DATA.removed=(await api('/api/removed')).data||[];
   }catch(e){console.error(e);}
+  // Top-right pill shows the live WhatsApp state (not a fixed label).
+  const wa=(DATA.status&&DATA.status.whatsapp)||{};
+  const pill=document.getElementById('waPill');
+  if(pill){
+    if(wa.connected){pill.className='pill pill-on';pill.innerHTML='<span class="dot"></span>WhatsApp: CONNECTED';}
+    else if((wa.reason||'').indexOf('not "true"')!==-1){pill.className='pill pill-off';pill.innerHTML='<span class="dot"></span>WhatsApp: DISABLED';}
+    else{pill.className='pill pill-off';pill.innerHTML='<span class="dot"></span>WhatsApp: WAITING FOR SCAN';}
+  }
   show('overview',nav.querySelector('button'));
 }
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
 function badge(){return '<span class="demo-badge">DEMO DATA</span>';}
+// Plain-language WhatsApp state — one line anyone can understand.
+function waStatusText(st){
+  const wa=(st&&st.whatsapp)||{};
+  if(wa.connected) return 'Status: <span class="status-ok">CONNECTED'+(wa.botJid?' as '+esc(wa.botJid):'')+'</span> — the bot is live and protecting the group.';
+  if((wa.reason||'').indexOf('not "true"')!==-1) return 'Status: <span class="status-off">DISABLED</span> — WhatsApp is turned OFF (ENABLE_WHATSAPP is not "true"). No QR, no session, no login.';
+  return 'Status: <span class="status-off">WAITING FOR SCAN</span> — '+(wa.reason?esc(wa.reason):'the bot is starting — scan the QR on the Overview page to link WhatsApp.');
+}
+// Status banner (Overview): what is happening right now and what to
+// do next — in simple words, so anyone can understand it at a glance.
+function statusBanner(){
+  const wa=(DATA.status&&DATA.status.whatsapp)||{};
+  if(wa.connected){
+    return '<div class="status-banner ok"><span class="sb-ico">✅</span><div><b>Bot connected — the group is protected.</b><p>WhatsApp is linked'+(wa.botJid?' as <b>'+esc(wa.botJid)+'</b>':'')+'. The bot is watching the group: bad links, spam and bad words get warnings — the 3rd warning removes the member automatically.</p></div></div>';
+  }
+  if((wa.reason||'').indexOf('not "true"')!==-1){
+    return '<div class="status-banner warn"><span class="sb-ico">⛔</span><div><b>WhatsApp is turned OFF.</b><p>The bot cannot connect because ENABLE_WHATSAPP is not "true". Turn it on in the server settings, then come back here to scan the QR.</p></div></div>';
+  }
+  return '<div class="status-banner warn"><span class="sb-ico">📱</span><div><b>Bot is NOT connected yet — one scan left.</b><p>WhatsApp is not linked. Press <b>Connect WhatsApp</b> below and scan the QR with the bot number\'s WhatsApp (<b>Linked Devices → Link a Device</b>). Until then the bot cannot protect the group.</p></div></div>';
+}
 // Valid-time helpers for the QR / pairing code (WhatsApp Connection page
 // + Connect card): "valid until HH:MM:SS (expires in Xs)" with a live
 // 1-second countdown. QR ~20s (WhatsApp rotates it), code ~3 min
@@ -263,22 +328,23 @@ function render(id){
   const el=document.getElementById('sec-'+id);
   const s=DATA.stats,st=DATA.status;
   const sec={
-  overview:`${badge()}<h2>Overview</h2><p class="sub">গ্রুপ: ${esc(st.groupName||'')} • WhatsApp: <span class="status-off">DISABLED (DEMO)</span></p>
+  overview:`${badge()}<h2>Overview</h2><p class="sub">গ্রুপ: ${esc(st.groupName||'')} • ${waStatusText(st)}</p>${statusBanner()}
     <div class="cards">
-    <div class="card"><b>${st.totalMembers||0}</b><span>Total Members</span></div>
-    <div class="card"><b>${st.activeMembers||0}</b><span>Active Members</span></div>
-    <div class="card"><b>${st.totalWarnings||0}</b><span>Active Warnings</span></div>
-    <div class="card"><b>${s.spamDetections||0}</b><span>Spam Detections</span></div>
-    <div class="card"><b>${s.linkDetections||0}</b><span>Link Detections</span></div>
-    <div class="card"><b>${st.totalLogs||0}</b><span>Moderation Logs</span></div></div>
+    <div class="card"><span class="ic">👥</span><b>${st.totalMembers||0}</b><span>Total Members</span></div>
+    <div class="card"><span class="ic">✅</span><b>${st.activeMembers||0}</b><span>Active Members</span></div>
+    <div class="card"><span class="ic">⚠️</span><b>${st.totalWarnings||0}</b><span>Active Warnings</span></div>
+    <div class="card"><span class="ic">🛡️</span><b>${s.spamDetections||0}</b><span>Spam Detections</span></div>
+    <div class="card"><span class="ic">🔗</span><b>${s.linkDetections||0}</b><span>Link Detections</span></div>
+    <div class="card"><span class="ic">📋</span><b>${st.totalLogs||0}</b><span>Moderation Logs</span></div></div>
     <div class="connect-card">
     <h3>📱 Connect WhatsApp</h3>
-    <p>Link the bot number's WhatsApp to GROUP GUARDIAN — one click shows the QR and the pairing code, no need to ask in chat. Scan the QR with the bot number's WhatsApp → <b>Linked Devices → Link a Device</b>, or type the 8-letter code instead — either one links the bot.</p>
+    <p>Bot-এর WhatsApp link করো — নিচের বাটনে চাপ দিলেই QR আর pairing code আসবে।</p>
+    <ol class="steps"><li><b>Connect WhatsApp</b> বাটনে চাপ দাও — QR আসবে।</li><li>Bot number-এর WhatsApp খুলে <b>Linked Devices → Link a Device</b>-এ যাও।</li><li>QR scan করো — অথবা 8-letter pairing code টাইপ করো।</li></ol>
     <button class="btn btn-big" onclick="showConnect()">🔗 Connect WhatsApp</button>
     <div class="connect-box" id="connectBox" style="display:none"></div>
     </div>
     <h3>Recent Moderation Activity (DEMO)</h3>`+table(DATA.logs.slice(0,8),[['member_name','Member'],['action','Action'],['violation_type','Violation'],['reason','Reason'],['created_at','Time']]),
-  connection:`${badge()}<h2>WhatsApp Connection</h2><p class="sub">Status: <span class="status-off">DISABLED</span> — ENABLE_WHATSAPP is not "true". No QR, no session, no login. Integration: WhatsApp Web (whatsapp-web.js, lazy-loaded, disabled).</p>${validityLine(st.whatsapp||{})}<pre>${esc(JSON.stringify(st.whatsapp||{},null,2))}</pre>`,
+  connection:`${badge()}<h2>WhatsApp Connection</h2><p class="sub">${waStatusText(st)} Integration: WhatsApp Web (whatsapp-web.js).</p>${validityLine(st.whatsapp||{})}<pre>${esc(JSON.stringify(st.whatsapp||{},null,2))}</pre>`,
   group:`${badge()}<h2>Group Management</h2><p class="sub">Group: ${esc(st.groupName||'')} • Members: ${st.totalMembers||0} • Group calls: <b>cannot be controlled</b> (no integration supports it).</p>`+table(DATA.members,[['name','Name'],['jid','ID (DEMO)'],['is_group_admin','Group Admin'],['warning_count','Warnings']]),
   members:`${badge()}<h2>Members</h2><p class="sub">Total: ${DATA.members.length} (DEMO)</p>`+table(DATA.members,[['name','Name'],['jid','ID (DEMO)'],['is_group_admin','Group Admin'],['is_active','Active'],['joined_at','Joined']]),
   warnings:`${badge()}<h2>Warning Management</h2><p class="sub">3-warning system: 1/3 → 2/3 → 3/3. 3rd warning = the BOT removes the member automatically (auto-remove ON by default; turn it OFF in Bot Settings for manual admin removal).</p>`+table(DATA.warnings,[['id','ID'],['member_name','Member'],['level','Level'],['violation_type','Violation'],['reason','Reason'],['status','Status'],['action_taken','Action']]),
@@ -303,7 +369,7 @@ function render(id){
   admins:`${badge()}<h2>Admin Management</h2><p class="sub">Group admins and bot admins are separate levels.</p>`+table(DATA.admins,[['name','Name'],['jid','ID (DEMO)'],['role','Role'],['level','Level']]),
   database:`${badge()}<h2>Database Status</h2><p class="sub">SQLite engine: ${esc(st.sqliteEngine||'')} • Tables: admins, members, warnings, moderation_logs, group_settings, bot_sessions, message_history, welcome_settings, banned_members, removed_members, media_logs, link_logs, spam_logs, bot_activity_logs, system_errors (15 tables).</p><pre>${esc(JSON.stringify(s,null,2))}</pre>`,
   botstatus:`${badge()}<h2>Bot Connection Status</h2><p class="sub">Bot is running in DEMO mode. WhatsApp: <span class="status-off">DISABLED</span>.</p><pre>${esc(JSON.stringify(st,null,2))}</pre>`,
-  hosting:`${badge()}<h2>Hosting Status</h2><p class="sub">Deployed on Render — <b>group-guardian-z44n.onrender.com</b> (Singapore). Free plan sleeps after ~15 min idle; Starter ($7/mo) stays always on. Migration to Kerit planned (29 Nov).</p><pre>${esc(JSON.stringify({service:'group-guardian',url:'https://group-guardian-z44n.onrender.com',plan:'Free → Starter (in progress)',region:'Singapore'},null,2))}</pre>`,
+  hosting:`${badge()}<h2>Hosting Status</h2><p class="sub">Deployed on Render — <b>group-guardian-z44n.onrender.com</b> (Singapore). Starter plan ($7/mo) — always on, never sleeps. Kerit migration CANCELLED — the bot needs ~500 MB RAM, Kerit free gives only 256 MB.</p><pre>${esc(JSON.stringify({service:'group-guardian',url:'https://group-guardian-z44n.onrender.com',plan:'Starter $7/mo (live)',region:'Singapore'},null,2))}</pre>`,
   syslogs:`${badge()}<h2>System Logs</h2><p class="sub">Bot activity + system errors (DEMO).</p><div id="sysTable"><button class="btn ghost" onclick="loadSysLogs()">Load System Logs</button></div>`,
   settings:`${badge()}<h2>Bot Settings</h2><p class="sub">Toggle a rule — it POSTs to /api/settings and takes effect in the engine immediately.</p>`+toggleRow('auto_remove_on_3rd_warning','Auto-remove on 3rd warning (default ON — bot removes member)')+toggleRow('link_protection','Link Protection')+toggleRow('spam_protection','Spam Protection')+toggleRow('badwords_protection','Bad-words Filter')+`<h3 style="margin:16px 0 8px">Banned Words</h3><p class="sub">One word per line (English, Banglish or Bengali). A regular member using any of these words gets a warning on the 1/3 → 2/3 → 3/3 ladder.</p><textarea id="bwBox" rows="8">${esc(bannedWordsText())}</textarea><br><br><button class="btn" onclick="saveBannedWords()">Save Banned Words</button> <span id="bwMsg" style="color:var(--muted)"></span>`+`<pre>${esc(JSON.stringify(DATA.settings,null,2))}</pre>`
   };
