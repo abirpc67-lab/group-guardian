@@ -6,61 +6,160 @@
 <title>GROUP GUARDIAN — Dashboard (DEMO)</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-:root{--bg:#0b1220;--surface:#111c33;--surface2:#16233f;--text:#e8eefc;--muted:#93a4c4;--border:#22345c;--accent:#22c55e;--warn:#f59e0b;--danger:#ef4444;--info:#38bdf8}
-body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;min-height:100vh}
-aside{width:250px;background:var(--surface);border-right:1px solid var(--border);padding:18px 12px;position:sticky;top:0;height:100vh;overflow:auto;flex-shrink:0}
-aside h1{font-size:20px;color:var(--accent);margin-bottom:2px}
-aside .tag{font-size:11px;color:var(--muted);margin-bottom:16px}
-aside nav button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--text);padding:9px 10px;border-radius:8px;cursor:pointer;font-size:14px}
-aside nav button:hover,aside nav button.active{background:var(--surface2);color:var(--accent)}
-main{flex:1;padding:24px;max-width:1100px}
-.demo-badge{display:inline-block;background:var(--warn);color:#111;padding:3px 10px;border-radius:20px;font-weight:700;font-size:12px;margin-bottom:12px}
-section{display:none}
+:root{
+  --bg:#070d1a;--bg2:#0b1220;--surface:#101a2e;--surface2:#16233f;--surface3:#1b2c4e;
+  --text:#eef2fb;--muted:#93a4c4;--muted2:#6b7d9f;
+  --border:#1e2f52;--border2:#2a3f68;
+  --accent:#22c55e;--accent2:#10b981;--accent-soft:rgba(34,197,94,.14);
+  --warn:#f59e0b;--warn-soft:rgba(245,158,11,.14);
+  --danger:#ef4444;--danger-soft:rgba(239,68,68,.12);
+  --info:#38bdf8;--info-soft:rgba(56,189,248,.12);
+  --grad:linear-gradient(135deg,#22c55e 0%,#10b981 55%,#0ea5e9 100%);
+  --shadow:0 10px 30px rgba(0,0,0,.35);
+  --r:14px;
+}
+html{scrollbar-color:var(--border2) transparent}
+body{
+  background:
+    radial-gradient(900px 500px at 85% -10%,rgba(34,197,94,.10),transparent 60%),
+    radial-gradient(700px 420px at -10% 110%,rgba(56,189,248,.08),transparent 60%),
+    var(--bg);
+  color:var(--text);
+  font-family:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;
+  display:flex;min-height:100vh;line-height:1.5;
+}
+/* ---------- Sidebar ---------- */
+aside{
+  width:264px;flex-shrink:0;position:sticky;top:0;height:100vh;overflow:auto;
+  background:linear-gradient(180deg,#0d1730 0%,#0a1224 100%);
+  border-right:1px solid var(--border);padding:20px 14px 24px;
+}
+.logo{display:flex;align-items:center;gap:12px;padding:4px 6px 16px;border-bottom:1px solid var(--border);margin-bottom:16px}
+.logo-mark{
+  width:44px;height:44px;border-radius:12px;flex-shrink:0;display:flex;align-items:center;justify-content:center;
+  font-size:22px;background:var(--grad);box-shadow:0 6px 18px rgba(34,197,94,.35);
+}
+.logo h1{font-size:17px;letter-spacing:.4px;line-height:1.2;background:linear-gradient(90deg,#fff,#a7f3c9);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.logo .tag{font-size:10.5px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-top:2px}
+.menu-label{font-size:10.5px;letter-spacing:2.2px;color:var(--muted2);text-transform:uppercase;padding:0 10px;margin:2px 0 8px}
+aside nav button{
+  display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;
+  color:#c6d2e8;padding:9px 10px;border-radius:10px;cursor:pointer;font-size:13.5px;font-weight:500;
+  transition:background .15s,color .15s,transform .15s;
+}
+aside nav button .ico{font-size:15px;width:20px;text-align:center;flex-shrink:0}
+aside nav button:hover{background:var(--surface2);color:#fff;transform:translateX(2px)}
+aside nav button.active{background:linear-gradient(90deg,rgba(34,197,94,.22),rgba(16,185,129,.08));color:#4ade80;box-shadow:inset 2px 0 0 var(--accent)}
+/* ---------- Main ---------- */
+main{flex:1;padding:0 28px 40px;max-width:1180px;min-width:0}
+.topbar{
+  position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:14px 0;margin-bottom:6px;
+  background:linear-gradient(180deg,var(--bg) 70%,transparent);
+}
+.topbar .crumb{font-size:13px;color:var(--muted)}
+.topbar .crumb b{color:var(--text);font-size:14px}
+.topbar-right{display:flex;align-items:center;gap:10px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;font-size:12px;font-weight:700;letter-spacing:.3px}
+.pill-off{background:var(--warn-soft);color:#fbbf24;border:1px solid rgba(245,158,11,.35)}
+.pill-on{background:var(--accent-soft);color:#4ade80;border:1px solid rgba(34,197,94,.35)}
+.demo-badge{display:inline-block;background:linear-gradient(90deg,#f59e0b,#fbbf24);color:#1c1005;padding:4px 12px;border-radius:999px;font-weight:800;font-size:11.5px;letter-spacing:.4px;box-shadow:0 4px 14px rgba(245,158,11,.3)}
+.demo-note{margin:6px 0 18px;font-size:13px;color:var(--muted)}
+.demo-note b{color:#fbbf24}
+section{display:none;animation:fade .25s ease}
 section.active{display:block}
-h2{font-size:24px;margin-bottom:6px}
-p.sub{color:var(--muted);margin-bottom:16px}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:18px}
-.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px}
-.card b{font-size:26px;display:block}
-.card span{color:var(--muted);font-size:13px}
-table{width:100%;border-collapse:collapse;background:var(--surface);border-radius:12px;overflow:hidden}
-th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--border);font-size:14px}
-th{color:var(--muted)}
-button.btn{background:var(--accent);color:#06210f;border:0;padding:8px 14px;border-radius:8px;cursor:pointer;font-weight:600}
-button.btn.danger{background:var(--danger);color:#fff}
-button.btn.ghost{background:var(--surface2);color:var(--text);border:1px solid var(--border)}
-.toggle-row{display:flex;justify-content:space-between;align-items:center;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:10px}
-.toggle-row label{font-size:15px}
-input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}
-pre{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px;overflow:auto;font-size:13px;white-space:pre-wrap}
-.status-ok{color:var(--accent);font-weight:700}.status-off{color:var(--warn);font-weight:700}
-@media(max-width:760px){body{flex-direction:column}aside{width:100%;height:auto;position:static}}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+h2{font-size:26px;margin-bottom:4px;letter-spacing:-.3px}
+h3{font-size:16px;margin:18px 0 10px}
+p.sub{color:var(--muted);margin-bottom:16px;font-size:14px}
+/* ---------- Stat cards ---------- */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:20px}
+.card{
+  position:relative;overflow:hidden;background:linear-gradient(180deg,var(--surface),#0d1730);
+  border:1px solid var(--border);border-radius:var(--r);padding:18px 16px 16px;
+  box-shadow:var(--shadow);transition:transform .15s,border-color .15s;
+}
+.card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:var(--grad);opacity:.9}
+.card:hover{transform:translateY(-3px);border-color:var(--border2)}
+.card b{font-size:30px;display:block;line-height:1.1;background:linear-gradient(90deg,#fff,#a7f3c9);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.card span{color:var(--muted);font-size:12.5px;letter-spacing:.4px;text-transform:uppercase}
+/* ---------- Tables ---------- */
+.table-wrap{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);overflow:auto;box-shadow:var(--shadow)}
+table{width:100%;border-collapse:collapse;min-width:560px}
+th,td{padding:11px 14px;text-align:left;font-size:13.5px}
+th{color:var(--muted);font-size:11px;letter-spacing:1.4px;text-transform:uppercase;border-bottom:1px solid var(--border);background:rgba(255,255,255,.02);position:sticky;top:0}
+td{border-bottom:1px solid rgba(30,47,82,.6)}
+tr:last-child td{border-bottom:0}
+tbody tr{transition:background .12s}
+tbody tr:hover{background:rgba(56,189,248,.05)}
+/* ---------- Buttons / forms ---------- */
+button.btn{
+  background:var(--grad);color:#04160b;border:0;padding:9px 16px;border-radius:10px;cursor:pointer;
+  font-weight:700;font-size:13.5px;box-shadow:0 6px 16px rgba(34,197,94,.28);transition:transform .12s,box-shadow .12s,filter .12s;
+}
+button.btn:hover{transform:translateY(-1px);filter:brightness(1.08)}
+button.btn:active{transform:none}
+button.btn.danger{background:linear-gradient(135deg,#ef4444,#dc2626);color:#fff;box-shadow:0 6px 16px rgba(239,68,68,.28)}
+button.btn.ghost{background:var(--surface2);color:var(--text);border:1px solid var(--border2);box-shadow:none}
+button.btn.ghost:hover{border-color:var(--info);color:#fff}
+.toggle-row{display:flex;justify-content:space-between;align-items:center;gap:12px;background:linear-gradient(180deg,var(--surface),#0d1730);border:1px solid var(--border);border-radius:12px;padding:13px 16px;margin-bottom:10px;box-shadow:var(--shadow)}
+.toggle-row label{font-size:14.5px;font-weight:500}
+.toggle-row label small{color:var(--muted);font-weight:400}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--accent);cursor:pointer;flex-shrink:0}
+textarea{width:100%;background:#0a1428;color:var(--text);border:1px solid var(--border);border-radius:12px;padding:12px;font-size:14px;font-family:inherit;resize:vertical}
+textarea:focus{outline:2px solid rgba(34,197,94,.5);border-color:var(--accent)}
+pre{background:#0a1428;border:1px solid var(--border);border-radius:12px;padding:16px;overflow:auto;font-size:12.5px;line-height:1.6;white-space:pre-wrap;font-family:ui-monospace,'SF Mono',Consolas,monospace;color:#c9d6ef}
+.status-ok{color:#4ade80;font-weight:700}.status-off{color:#fbbf24;font-weight:700}
+.empty{padding:18px;color:var(--muted);font-size:14px}
+@media(max-width:820px){
+  body{flex-direction:column}
+  aside{width:100%;height:auto;position:static;padding:14px 12px}
+  .logo{border-bottom:0;padding-bottom:8px;margin-bottom:6px}
+  .menu-label{display:none}
+  aside nav{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+  aside nav button{width:auto;white-space:nowrap;flex-shrink:0}
+  aside nav button:hover{transform:none}
+  main{padding:0 14px 32px}
+  .topbar{position:static}
+  h2{font-size:22px}
+}
 </style>
 </head>
 <body>
 <aside>
-  <h1>🛡️ GROUP GUARDIAN</h1>
-  <div class="tag">Automate • Protect • Manage<br><span class="demo-badge">DEMO DATA</span></div>
+  <div class="logo">
+    <div class="logo-mark">🛡️</div>
+    <div><h1>GROUP GUARDIAN</h1><div class="tag">Automate • Protect • Manage</div></div>
+  </div>
+  <div class="menu-label">Dashboard Menu</div>
   <nav id="nav"></nav>
 </aside>
 <main>
-  <span class="demo-badge">⚠️ DEMO DATA — সব ডেটা ভুয়া / Simulated</span>
+  <div class="topbar">
+    <div class="crumb">GROUP GUARDIAN / <b id="crumb">Overview</b></div>
+    <div class="topbar-right">
+      <span class="pill pill-off" id="waPill">● WhatsApp: DISABLED</span>
+      <button class="btn ghost" onclick="load()">↻ Refresh</button>
+    </div>
+  </div>
+  <span class="demo-badge">⚠️ DEMO DATA</span>
+  <p class="demo-note">এই Dashboard-এর সব ডেটা <b>ভুয়া / Simulated</b> — আসল গ্রুপের ডেটা না। WhatsApp চালু হলে আসল ডেটা দেখাবে।</p>
   <div id="content"></div>
 </main>
 <script>
 const SECTIONS=[
-["overview","Overview"],["connection","WhatsApp Connection"],["group","Group Management"],
-["members","Members"],["warnings","Warning Management"],["banned","Banned Members"],
-["removed","Removed Members"],["logs","Moderation Logs"],["spam","Spam Protection"],
-["links","Link Protection"],["media","Media Protection"],["welcome","Welcome Message"],
-["rules","Group Rules"],["admins","Admin Management"],["database","Database Status"],
-["botstatus","Bot Connection Status"],["hosting","Hosting Status"],["syslogs","System Logs"],
-["settings","Bot Settings"]];
+["overview","Overview","📊"],["connection","WhatsApp Connection","📱"],["group","Group Management","👥"],
+["members","Members","🧑‍🤝‍🧑"],["warnings","Warning Management","⚠️"],["banned","Banned Members","🚫"],
+["removed","Removed Members","🚪"],["logs","Moderation Logs","📋"],["spam","Spam Protection","🛡️"],
+["links","Link Protection","🔗"],["media","Media Protection","🖼️"],["welcome","Welcome Message","👋"],
+["rules","Group Rules","📜"],["admins","Admin Management","👑"],["database","Database Status","🗄️"],
+["botstatus","Bot Connection Status","🤖"],["hosting","Hosting Status","☁️"],["syslogs","System Logs","📟"],
+["settings","Bot Settings","⚙️"]];
 const nav=document.getElementById('nav');
 const content=document.getElementById('content');
 let DATA={status:{},members:[],warnings:[],logs:[],settings:{},stats:{},admins:[],banned:[],removed:[]};
-SECTIONS.forEach(([id,label],i)=>{
-  const b=document.createElement('button');b.textContent=(i+1)+'. '+label;
+SECTIONS.forEach(([id,label,ico],i)=>{
+  const b=document.createElement('button');b.innerHTML='<span class="ico">'+ico+'</span><span>'+label+'</span>';
   b.onclick=()=>show(id,b);nav.appendChild(b);
   const s=document.createElement('section');s.id='sec-'+id;content.appendChild(s);
 });
@@ -69,6 +168,8 @@ function show(id,btn){
   if(btn)btn.classList.add('active');
   document.querySelectorAll('main section').forEach(x=>x.classList.remove('active'));
   document.getElementById('sec-'+id).classList.add('active');
+  const lbl=(SECTIONS.find(x=>x[0]===id)||[])[1]||id;
+  document.getElementById('crumb').textContent=lbl;
   render(id);
 }
 async function api(p,opts){const r=await fetch(p,opts);return r.json();}
@@ -89,9 +190,9 @@ async function load(){
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
 function badge(){return '<span class="demo-badge">DEMO DATA</span>';}
 function table(rows,cols){
-  if(!rows.length)return '<p class="sub">কোনো ডেটা নেই (DEMO)।</p>';
-  return '<table><tr>'+cols.map(c=>'<th>'+esc(c[1])+'</th>').join('')+'</tr>'+
-    rows.map(r=>'<tr>'+cols.map(c=>'<td>'+esc(r[c[0]])+'</td>').join('')+'</tr>').join('')+'</table>';
+  if(!rows.length)return '<p class="sub empty">কোনো ডেটা নেই (DEMO)।</p>';
+  return '<div class="table-wrap"><table><tr>'+cols.map(c=>'<th>'+esc(c[1])+'</th>').join('')+'</tr>'+
+    rows.map(r=>'<tr>'+cols.map(c=>'<td>'+esc(r[c[0]])+'</td>').join('')+'</tr>').join('')+'</table></div>';
 }
 async function toggleSetting(key,checked){
   await api('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,value:checked?'true':'false'})});
@@ -111,7 +212,7 @@ async function saveBannedWords(){
 let currentSection='overview';
 function toggleRow(key,label){
   const on=DATA.settings[key]==='true';
-  return '<div class="toggle-row"><label>'+esc(label)+' ('+esc(key)+')</label><input type="checkbox" '+(on?'checked':'')+' onchange="toggleSetting(\''+key+'\',this.checked)"></div>';
+  return '<div class="toggle-row"><label>'+esc(label)+' <small>('+esc(key)+')</small></label><input type="checkbox" '+(on?'checked':'')+' onchange="toggleSetting(\''+key+'\',this.checked)"></div>';
 }
 function render(id){
   currentSection=id;
@@ -152,9 +253,9 @@ function render(id){
   admins:`${badge()}<h2>Admin Management</h2><p class="sub">Group admins and bot admins are separate levels.</p>`+table(DATA.admins,[['name','Name'],['jid','ID (DEMO)'],['role','Role'],['level','Level']]),
   database:`${badge()}<h2>Database Status</h2><p class="sub">SQLite engine: ${esc(st.sqliteEngine||'')} • Tables: admins, members, warnings, moderation_logs, group_settings, bot_sessions, message_history, welcome_settings, banned_members, removed_members, media_logs, link_logs, spam_logs, bot_activity_logs, system_errors (15 tables).</p><pre>${esc(JSON.stringify(s,null,2))}</pre>`,
   botstatus:`${badge()}<h2>Bot Connection Status</h2><p class="sub">Bot is running in DEMO mode. WhatsApp: <span class="status-off">DISABLED</span>.</p><pre>${esc(JSON.stringify(st,null,2))}</pre>`,
-  hosting:`${badge()}<h2>Hosting Status</h2><p class="sub">Not deployed. Primary (planned): ${esc(st.hostingPrimary||'Enzonic Free Forever')} • Backup: ${esc(st.hostingBackup||'Google Cloud e2-micro')} • Render Free: NOT suitable (sleeps + SQLite lost).</p>`,
+  hosting:`${badge()}<h2>Hosting Status</h2><p class="sub">Deployed on Render — <b>group-guardian-z44n.onrender.com</b> (Singapore). Free plan sleeps after ~15 min idle; Starter ($7/mo) stays always on. Migration to Kerit planned (29 Nov).</p><pre>${esc(JSON.stringify({service:'group-guardian',url:'https://group-guardian-z44n.onrender.com',plan:'Free → Starter (in progress)',region:'Singapore'},null,2))}</pre>`,
   syslogs:`${badge()}<h2>System Logs</h2><p class="sub">Bot activity + system errors (DEMO).</p><div id="sysTable"><button class="btn ghost" onclick="loadSysLogs()">Load System Logs</button></div>`,
-  settings:`${badge()}<h2>Bot Settings</h2><p class="sub">Toggle a rule — it POSTs to /api/settings and takes effect in the engine immediately.</p>`+toggleRow('auto_remove_on_3rd_warning','Auto-remove on 3rd warning (default ON — bot removes member)')+toggleRow('link_protection','Link Protection')+toggleRow('spam_protection','Spam Protection')+toggleRow('badwords_protection','Bad-words Filter')+`<h3 style="margin:16px 0 8px">Banned Words</h3><p class="sub">One word per line (English, Banglish or Bengali). A regular member using any of these words gets a warning on the 1/3 → 2/3 → 3/3 ladder.</p><textarea id="bwBox" rows="8" style="width:100%;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:12px;font-size:14px">${esc(bannedWordsText())}</textarea><br><br><button class="btn" onclick="saveBannedWords()">Save Banned Words</button> <span id="bwMsg" style="color:var(--muted)"></span>`+`<pre>${esc(JSON.stringify(DATA.settings,null,2))}</pre>`
+  settings:`${badge()}<h2>Bot Settings</h2><p class="sub">Toggle a rule — it POSTs to /api/settings and takes effect in the engine immediately.</p>`+toggleRow('auto_remove_on_3rd_warning','Auto-remove on 3rd warning (default ON — bot removes member)')+toggleRow('link_protection','Link Protection')+toggleRow('spam_protection','Spam Protection')+toggleRow('badwords_protection','Bad-words Filter')+`<h3 style="margin:16px 0 8px">Banned Words</h3><p class="sub">One word per line (English, Banglish or Bengali). A regular member using any of these words gets a warning on the 1/3 → 2/3 → 3/3 ladder.</p><textarea id="bwBox" rows="8">${esc(bannedWordsText())}</textarea><br><br><button class="btn" onclick="saveBannedWords()">Save Banned Words</button> <span id="bwMsg" style="color:var(--muted)"></span>`+`<pre>${esc(JSON.stringify(DATA.settings,null,2))}</pre>`
   };
   el.innerHTML=sec[id]||'<p>Section not found.</p>';
 }
