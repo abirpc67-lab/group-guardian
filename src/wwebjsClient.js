@@ -551,6 +551,20 @@ async function ensureChrome() {
     if (/TIMEOUT|ERROR/.test(probe)) {
       throw new Error('Chrome download server unreachable from this host (' + probe + ') — download would hang; not attempting it.');
     }
+    // @puppeteer/browsers routes downloads through ProxyAgent, which
+    // reads HTTP(S)_PROXY env vars. On Render those vars point at a
+    // proxy that stalls large downloads: the direct HEAD probe above
+    // returns HTTP 200, but the GET through the proxy receives 0 bytes
+    // in 5 minutes (proven 2026-11-28). Direct internet works from
+    // Render (the probe proves it), so drop the proxy vars and go
+    // direct — for this install and for the CLI fallback (it inherits
+    // this process's env).
+    const proxyVars = ['HTTP_PROXY', 'HTTPS_PROXY', 'http_proxy', 'https_proxy'].filter((v) => process.env[v]);
+    if (proxyVars.length) {
+      logger.warn('wwebjs', `Removing proxy env vars for the Chrome download (${proxyVars.join(', ')}) — the proxy stalls large downloads; direct works.`);
+      for (const v of proxyVars) delete process.env[v];
+    }
+    process.env.NO_PROXY = '*';
     try {
       const { install } = require('@puppeteer/browsers');
       let lastPct = -1;
