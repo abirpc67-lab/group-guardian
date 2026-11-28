@@ -105,7 +105,7 @@ if (!process.env.PUPPETEER_CACHE_DIR) {
   process.env.PUPPETEER_CACHE_DIR = path.resolve(__dirname, '..', '.cache', 'puppeteer');
 }
 const CHROME_CACHE_DIR = process.env.PUPPETEER_CACHE_DIR;
-let chromeState = { ready: false, path: null, buildId: null, installing: false, lastInstallError: null, lastInstallLog: null };
+let chromeState = { ready: false, path: null, buildId: null, installing: false, lastInstallError: null, lastInstallLog: null, downloadedBytes: 0, totalBytes: 0, downloadPct: 0 };
 let groupMetaCache = { at: 0, data: null };
 let groupJidLocked = false; // true once a real group JID is resolved
 let engine = null; // lazily created moderation engine (live mode only)
@@ -439,6 +439,30 @@ function chromeExecutablePath(buildId) {
   }
 }
 
+// Pre-flight check: is the Chrome download server reachable from this
+// host at all? A HEAD request with a short timeout — if it times out,
+// the download would hang forever, so fail fast instead and say so in
+// the status (that points at a Docker install or another host, not
+// another download attempt).
+function probeChromeDownload(buildId, timeoutMs) {
+  return new Promise((resolve) => {
+    const url = `https://storage.googleapis.com/chrome-for-testing-public/${buildId}/linux64/chrome-linux64.zip`;
+    let req;
+    try {
+      req = require('https').request(url, { method: 'HEAD' }, (res) => {
+        resolve(`HEAD ${url} -> HTTP ${res.statusCode}`);
+        res.resume();
+      });
+    } catch (e) {
+      resolve(`HEAD ${url} -> ERROR ${e.message}`);
+      return;
+    }
+    req.on('error', (e) => resolve(`HEAD ${url} -> ERROR ${e.message}`));
+    req.setTimeout(timeoutMs, () => { try { req.destroy(); } catch (_) {} resolve(`HEAD ${url} -> TIMEOUT after ${timeoutMs}ms`); });
+    req.end();
+  });
+}
+
 // Fallback installer: the puppeteer CLI (same command the build runs),
 // spawned directly so it works even if @puppeteer/browsers cannot be
 // required. 5-minute cap; its output is logged, never swallowed.
@@ -510,25 +534,48 @@ async function ensureChrome() {
   }
   chromeState.installing = true;
   chromeState.lastInstallError = null;
+  chromeState.downloadedBytes = 0;
+  chromeState.totalBytes = 0;
+  chromeState.downloadPct = 0;
   setStatus({ connected: false, disabled: false, reason: `Installing Chrome ${buildId} (first start, ~1 min) — then WhatsApp will connect.` });
   logger.info('wwebjs', `Chrome ${buildId} not found under ${CHROME_CACHE_DIR} — installing it now at runtime (the build-time install did not reach the server).`);
   try {
     let installed = false;
+    // On Render the download stalled for 10+ minutes with no error and
+    // no progress (2026-11-28), so: probe reachability first, then cap
+    // the download at 5 minutes — a stalled install must fail fast and
+    // retry instead of hanging the connect loop forever.
+    const probe = await probeChromeDownload(buildId, 10000);
+    chromeState.lastInstallLog = 'Probe: ' + probe;
+    logger.info('wwebjs', 'Chrome download probe: ' + probe);
+    if (/TIMEOUT|ERROR/.test(probe)) {
+      throw new Error('Chrome download server unreachable from this host (' + probe + ') — download would hang; not attempting it.');
+    }
     try {
       const { install } = require('@puppeteer/browsers');
       let lastPct = -1;
-      await install({
+      const installPromise = install({
         browser: 'chrome',
         buildId,
         cacheDir: CHROME_CACHE_DIR,
         downloadProgressCallback: (downloaded, total) => {
+          chromeState.downloadedBytes = downloaded;
+          chromeState.totalBytes = total;
           const pct = total ? Math.floor((downloaded / total) * 100) : 0;
+          chromeState.downloadPct = pct;
           if (pct - lastPct >= 25) { lastPct = pct; logger.info('wwebjs', `Downloading Chrome… ${pct}%`); }
         },
       });
+      const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('Chrome download timed out after 5 minutes (stalled — downloaded ' + chromeState.downloadedBytes + ' of ' + (chromeState.totalBytes || '?') + ' bytes)')), 5 * 60 * 1000));
+      await Promise.race([installPromise, timeoutPromise]);
       installed = true;
     } catch (apiErr) {
-      chromeState.lastInstallLog = 'API: ' + apiErr.message;
+      chromeState.lastInstallLog = (chromeState.lastInstallLog ? chromeState.lastInstallLog + '\n' : '') + 'API: ' + apiErr.message;
+      // A timed-out download may still be finishing in the background —
+      // do NOT start a second installer (CLI) into the same folder now.
+      // The reconnect loop retries ensureChrome later, and a completed
+      // background download is then found ready.
+      if (/timed out/.test(apiErr.message)) throw apiErr;
       logger.warn('wwebjs', '@puppeteer/browsers install failed (' + apiErr.message + ') — trying the puppeteer CLI instead.');
       await installChromeViaCli(buildId);
       installed = true;
