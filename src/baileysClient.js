@@ -34,6 +34,7 @@ let shouldReconnect = false;
 let reconnectTimer = null;
 let reconnectAttempt = 0;
 let lastQrAt = null;
+let lastQr = null; // latest QR string (kept in memory only — never logged)
 let botJid = null;
 let groupMetaCache = { at: 0, data: null };
 let groupJidLocked = false; // true once a real group JID is resolved
@@ -368,8 +369,13 @@ function scheduleReconnect(baileys) {
   if (reconnectTimer.unref) reconnectTimer.unref();
 }
 
+function getLastQr() {
+  return lastQr ? { qr: lastQr, lastQrAt } : null;
+}
+
 function printQr(qr) {
   lastQrAt = new Date().toISOString();
+  lastQr = qr; // kept in memory so the dashboard can serve it as an image
   setStatus({ lastQrAt, connected: false, reason: 'Waiting for QR scan — QR printed in the logs below' });
   // qrcode-terminal is a tiny zero-dependency package; the ASCII QR shows up
   // in Render Logs where the owner can scan it with the BOT number's
@@ -597,6 +603,7 @@ module.exports = {
   connect,
   disconnect,
   getStatus,
+  getLastQr,
   handleIncomingMessage,
   removeGroupParticipant,
   requestPairingCode,

@@ -96,6 +96,22 @@ function createApp(dbPath) {
     if (!isWhatsAppEnabled()) return fail(res, 400, 'ENABLE_WHATSAPP is not "true" — WhatsApp connection disabled');
     ok(res, await baileysClient.connect());
   });
+  // QR as a scannable PNG image (the owner scans it from his phone).
+  // Served from memory — the QR string is never logged or stored on disk.
+  app.get('/api/whatsapp/qr', async (req, res) => {
+    if (!isWhatsAppEnabled()) return fail(res, 400, 'ENABLE_WHATSAPP is not "true" — WhatsApp connection disabled');
+    const last = baileysClient.getLastQr();
+    if (!last) return fail(res, 404, 'No QR available yet — the bot is starting or already connected');
+    try {
+      const QRCode = require('qrcode');
+      const png = await QRCode.toBuffer(last.qr, { type: 'png', width: 400, margin: 2 });
+      res.set('Content-Type', 'image/png');
+      res.set('Cache-Control', 'no-store');
+      return res.send(png);
+    } catch (e) {
+      return fail(res, 500, 'Could not render QR: ' + e.message);
+    }
+  });
   app.post('/api/whatsapp/disconnect', async (req, res) => {
     ok(res, await baileysClient.disconnect());
   });
