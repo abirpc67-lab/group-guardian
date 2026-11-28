@@ -463,7 +463,7 @@ function installChromeViaCli(buildId) {
       // Keep the CLI's own words in the status (not just the logs) so a
       // failed install can be diagnosed from /api/status alone — no
       // Render dashboard login needed to see why it failed.
-      chromeState.lastInstallLog = (chromeState.lastInstallLog ? chromeState.lastInstallLog + '\n' : '') + 'CLI: ' + out.trim().slice(0, 2000);
+      chromeState.lastInstallLog = (chromeState.lastInstallLog ? chromeState.lastInstallLog + '\n' : '') + 'CLI: ' + out.trim().slice(0, 4000);
       if (out.trim()) logger.info('wwebjs', 'Chrome install (CLI) output: ' + out.trim().slice(0, 500));
       if (code === 0) resolve();
       else reject(new Error('Chrome install (CLI) exited with code ' + code));
@@ -493,6 +493,20 @@ async function ensureChrome() {
     chromeState = { ...chromeState, ready: true, path: exe, lastInstallError: null };
     logger.info('wwebjs', `Chrome ${buildId} found at ${exe} — no install needed.`);
     return true;
+  }
+  // A previous install may have left a PARTIAL folder: the folder exists
+  // but the executable is missing. Proven on Render 2026-11-28 — the
+  // build cache restores the partial folder into the project dir, and
+  // @puppeteer/browsers REFUSES to re-download while the folder exists
+  // ("The browser folder ... exists but the executable ... is missing"),
+  // so every install attempt fails the same way forever. Remove the
+  // stale folder so the install starts clean.
+  const chromeFolder = path.join(CHROME_CACHE_DIR, 'chrome', `linux-${buildId}`);
+  if (fs.existsSync(chromeFolder)) {
+    logger.warn('wwebjs', `Removing stale partial Chrome folder ${chromeFolder} (folder exists, executable missing) — reinstalling clean.`);
+    try { fs.rmSync(chromeFolder, { recursive: true, force: true }); } catch (e) {
+      logger.error('wwebjs', 'Could not remove stale Chrome folder: ' + e.message);
+    }
   }
   chromeState.installing = true;
   chromeState.lastInstallError = null;
