@@ -116,14 +116,24 @@ function createApp(dbPath) {
     ok(res, await baileysClient.disconnect());
   });
   // Pairing-code fallback: body { phoneNumber } (bot number, international
-  // format, e.g. 8801XXXXXXXXX). Returns the 8-char code to type into
+  // format, e.g. 8801XXXXXXXXX). If the body has no number, the server uses
+  // BOT_PHONE_NUMBER from the environment (set on Render).
+  // Returns the 8-char code to type into
   // WhatsApp → Linked Devices → Link with phone number.
   app.post('/api/whatsapp/pairing', async (req, res) => {
-    const { phoneNumber } = req.body || {};
-    if (!phoneNumber) return fail(res, 400, 'phoneNumber is required');
+    const phoneNumber = (req.body && req.body.phoneNumber) || config.BOT_PHONE_NUMBER;
+    if (!phoneNumber) return fail(res, 400, 'phoneNumber is required (or set BOT_PHONE_NUMBER on the server)');
     const result = await baileysClient.requestPairingCode(phoneNumber);
     if (!result.ok) return fail(res, 400, result.reason);
     ok(res, result);
+  });
+  // The pairing code the bot auto-requested on its latest fresh connect
+  // (only when BOT_PHONE_NUMBER is set). Same code the logs print.
+  app.get('/api/whatsapp/pairing', async (req, res) => {
+    if (!isWhatsAppEnabled()) return fail(res, 400, 'ENABLE_WHATSAPP is not "true" — WhatsApp connection disabled');
+    const last = baileysClient.getLastPairingCode();
+    if (!last) return fail(res, 404, 'No pairing code yet — the bot is starting, or BOT_PHONE_NUMBER is not set on the server');
+    ok(res, { code: last.code, issuedAt: last.at, phoneNumber: config.BOT_PHONE_NUMBER || null });
   });
 
   app.post('/api/warnings/reset', (req, res) => {

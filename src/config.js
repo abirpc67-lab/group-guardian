@@ -11,6 +11,12 @@ const config = {
   DB_PATH: process.env.DB_PATH || path.join(__dirname, '..', 'data', 'group-guardian-demo.db'),
   GROUP_NAME: process.env.GROUP_NAME || 'Online Earning BD (DEMO)',
   GROUP_JID: process.env.GROUP_JID || 'demo-group@demo.local',
+  // The bot number's phone in international digits (e.g. 8801350482950).
+  // Set as the BOT_PHONE_NUMBER env var on the host (Render). When set, the
+  // bot auto-requests a pairing code on every fresh connect, so the owner
+  // never has to send the number again — the code is in the logs and in
+  // GET /api/whatsapp/pairing. No QR scan needed for the code path.
+  BOT_PHONE_NUMBER: (process.env.BOT_PHONE_NUMBER || '').replace(/[^0-9]/g, ''),
   BOT_NAME: 'GROUP GUARDIAN',
   // Hosting decisions (from Phase 1 Feasibility Report — not deployed here)
   HOSTING_PRIMARY: 'Enzonic Free Forever',

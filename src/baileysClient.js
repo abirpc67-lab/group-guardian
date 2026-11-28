@@ -38,6 +38,8 @@ let reconnectTimer = null;
 let reconnectAttempt = 0;
 let lastQrAt = null;
 let lastQr = null; // latest QR string (kept in memory only — never logged)
+let lastPairingCode = null; // latest auto/manual pairing code (in memory only)
+let lastPairingCodeAt = null;
 let botJid = null;
 let groupMetaCache = { at: 0, data: null };
 let groupJidLocked = false; // true once a real group JID is resolved
@@ -52,7 +54,7 @@ let status = {
 };
 
 function getStatus() {
-  return { ...status, lastQrAt, botJid };
+  return { ...status, lastQrAt, botJid, pairingCode: lastPairingCode, pairingCodeAt: lastPairingCodeAt };
 }
 
 function setStatus(patch) {
@@ -376,6 +378,10 @@ function getLastQr() {
   return lastQr ? { qr: lastQr, lastQrAt } : null;
 }
 
+function getLastPairingCode() {
+  return lastPairingCode ? { code: lastPairingCode, at: lastPairingCodeAt } : null;
+}
+
 function printQr(qr) {
   lastQrAt = new Date().toISOString();
   lastQr = qr; // kept in memory so the dashboard can serve it as an image
@@ -511,6 +517,31 @@ async function connect(_opts = {}) {
     onParticipantsUpdate(update).catch((e) => logger.logError('baileys', e));
   });
 
+  // Auto pairing code: when BOT_PHONE_NUMBER is configured on the server
+  // (Render env), keep requesting a code until one is issued, so the owner
+  // never has to send the number again. The code is printed in the logs and
+  // served by GET /api/whatsapp/pairing. Retries matter: the socket often
+  // fails its first connects (408/428) and a one-shot request would die
+  // with "Connection Closed" — this retries every 10s (up to 6 times) until
+  // the socket is actually up and a code is issued. Only while still
+  // unconnected and only for THIS socket (a reconnect starts its own cycle).
+  if (config.BOT_PHONE_NUMBER) {
+    const mySock = sock;
+    let attempts = 0;
+    const timer = setInterval(() => {
+      if (status.connected || sock !== mySock || !mySock) { clearInterval(timer); return; }
+      attempts += 1;
+      if (attempts > 6) { clearInterval(timer); return; }
+      requestPairingCode(config.BOT_PHONE_NUMBER).then((r) => {
+        if (r.ok) {
+          clearInterval(timer);
+          console.log(`\n===== GROUP GUARDIAN — PAIRING CODE (bot number +${config.BOT_PHONE_NUMBER}) =====`);
+          console.log(`===== Type this code in the bot number's WhatsApp → Linked Devices → Link a Device → "Link with phone number instead": ${r.code} =====\n`);
+        }
+      }).catch((e) => logger.logError('baileys', e));
+    }, 10000);
+  }
+
   return { connected: false, disabled: false, reason: 'Connecting — watch the logs for the QR (or use pairing code).' };
 }
 
@@ -548,6 +579,9 @@ async function requestPairingCode(phoneNumber) {
   }
   try {
     const code = await sock.requestPairingCode(clean);
+    lastPairingCode = code;
+    lastPairingCodeAt = new Date().toISOString();
+    setStatus({ pairingCode: code, pairingCodeAt: lastPairingCodeAt });
     logger.info('baileys', `Pairing code issued for +${clean} (valid a few minutes — type it into WhatsApp → Linked Devices → Link with phone number).`);
     return { ok: true, code };
   } catch (e) {
@@ -607,6 +641,7 @@ module.exports = {
   disconnect,
   getStatus,
   getLastQr,
+  getLastPairingCode,
   handleIncomingMessage,
   removeGroupParticipant,
   requestPairingCode,
