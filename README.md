@@ -60,11 +60,15 @@ npm start      # dashboard at http://127.0.0.1:3000
 npm test       # 20 simulated scenarios (no WhatsApp connection)
 ```
 
-Environment: `PORT` (default 3000), `HOST` (default 127.0.0.1), `DB_PATH`, `ENABLE_WHATSAPP` (default `false` — keep it false).
+Environment: `PORT` (default 3000), `HOST` (default 127.0.0.1), `DB_PATH`, `ENABLE_WHATSAPP` (default `false`), `GROUP_JID` (the `@g.us` JID of the group to moderate).
 
-## Hosting (planned, NOT deployed)
+## Live connection (Baileys)
 
-- Primary: **Enzonic Free Forever** • Backup: **Google Cloud e2-micro Always Free**. Nothing is deployed from this build.
+- With `ENABLE_WHATSAPP=true` the server connects on startup (SQLite auth state in table `wa_auth_state`, so the session survives restarts on a persistent disk).
+- **QR as an image:** `GET /api/whatsapp/qr` returns the current QR as a 400×400 PNG (in-memory only, never logged). Each QR is valid ~2 min; reload for a fresh one. Scan it with the bot number's WhatsApp → Linked Devices → Link a Device.
+- **Pairing code:** `POST /api/whatsapp/pairing` with `{ "phoneNumber": "<digits, e.g. 8801XXXXXXXXX>" }` returns an 8-char code to type into WhatsApp → Linked Devices → Link a Device → "Link with phone number instead".
+- **Status:** `GET /api/status` → `whatsapp: { connected, disabled, lastQrAt, botJid, reason }`.
+- **Hosting (live):** Render Starter ($7/mo), Singapore — https://group-guardian-z44n.onrender.com. Kerit migration planned (29 Nov 2026).
 
 ## Test report
 
