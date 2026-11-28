@@ -50,6 +50,17 @@
 //   (Kerit's free 256 MB plan CANNOT run this client — Chrome alone
 //   exceeds it. The Kerit migration plan needs revisiting if this client
 //   ships: Enzonic 512 MB or Render Starter 512 MB are the minimum.)
+// - CHROME INSTALL: Render's BUILD installs Chrome into a cache dir, but
+//   the build-time install repeatedly did NOT reach the live server
+//   (proven 2026-11-28: deploys at 11:12, 11:57, 11:59 and 12:04 all
+//   failed at runtime with "Could not find Chrome", and the build log
+//   shows no install output at all — `npx puppeteer browsers install
+//   chrome` prints nothing and exits 0). So this module installs Chrome
+//   ITSELF at runtime, before the first connect, into a project-local
+//   cache dir (see ensureChrome below). Whatever the build did, the
+//   runtime guarantees Chrome exists before WhatsApp connects. The env
+//   var PUPPETEER_CACHE_DIR (set on Render 2026-11-28) is honoured when
+//   present; otherwise the project-local dir is used.
 const fs = require('fs');
 const path = require('path');
 const { config, isWhatsAppEnabled } = require('./config');
@@ -87,6 +98,14 @@ let lastQr = null; // latest QR string (kept in memory only — never logged)
 let lastPairingCode = null; // latest pairing code (in memory only)
 let lastPairingCodeAt = null;
 let botJid = null;
+// Chrome install state (see ensureChrome): exposed via getStatus() so the
+// dashboard / /api/status shows whether Chrome is ready, installing or
+// failed — the owner can see it without opening the Render logs.
+if (!process.env.PUPPETEER_CACHE_DIR) {
+  process.env.PUPPETEER_CACHE_DIR = path.resolve(__dirname, '..', '.cache', 'puppeteer');
+}
+const CHROME_CACHE_DIR = process.env.PUPPETEER_CACHE_DIR;
+let chromeState = { ready: false, path: null, buildId: null, installing: false, lastInstallError: null };
 let groupMetaCache = { at: 0, data: null };
 let groupJidLocked = false; // true once a real group JID is resolved
 let engine = null; // lazily created moderation engine (live mode only)
@@ -109,7 +128,9 @@ function getStatus() {
     // dashboard so the owner knows how long each one is valid).
     qrValidUntil: qr.validUntil, qrExpiresInSec: qr.expiresInSec,
     codeValidUntil: code.validUntil, codeExpiresInSec: code.expiresInSec,
-    qrTtlSec: QR_TTL_MS / 1000, codeTtlSec: CODE_TTL_MS / 1000 };
+    qrTtlSec: QR_TTL_MS / 1000, codeTtlSec: CODE_TTL_MS / 1000,
+    // Chrome install state — visible without opening Render logs.
+    chrome: { ...chromeState } };
 }
 
 // Validity windows, grounded in whatsapp-web.js itself:
@@ -391,6 +412,126 @@ function printQr(qr) {
   logger.warn('wwebjs', 'WhatsApp QR ready — scan it with the BOT number\'s WhatsApp (Linked Devices). A pairing code is also available: POST /api/whatsapp/pairing with the bot phone number.');
 }
 
+// --- Runtime Chrome install (see header note) ------------------------------
+// The Chrome version the installed puppeteer expects, parsed from
+// puppeteer's own data — never hard-coded, so a puppeteer upgrade keeps
+// working. executablePath() returns the path when Chrome is present
+// (the version is in the path); when it is missing it throws the same
+// "Could not find Chrome (ver. X)" error the runtime logs showed.
+function puppeteerChromeBuildId() {
+  try {
+    const p = require('puppeteer').executablePath();
+    const m = String(p).match(/(\d+\.\d+\.\d+\.\d+)/);
+    if (m) return m[1];
+  } catch (e) {
+    const m = String((e && e.message) || '').match(/ver\. (\d+\.\d+\.\d+\.\d+)/);
+    if (m) return m[1];
+  }
+  return null;
+}
+
+function chromeExecutablePath(buildId) {
+  try {
+    const { computeExecutablePath } = require('@puppeteer/browsers');
+    return computeExecutablePath({ browser: 'chrome', buildId, cacheDir: CHROME_CACHE_DIR });
+  } catch (_) {
+    return null;
+  }
+}
+
+// Fallback installer: the puppeteer CLI (same command the build runs),
+// spawned directly so it works even if @puppeteer/browsers cannot be
+// required. 5-minute cap; its output is logged, never swallowed.
+function installChromeViaCli(buildId) {
+  return new Promise((resolve, reject) => {
+    const { spawn } = require('child_process');
+    const cli = path.resolve(__dirname, '..', 'node_modules', 'puppeteer', 'lib', 'cjs', 'puppeteer', 'node', 'cli.js');
+    const child = spawn(process.execPath, [cli, 'browsers', 'install', 'chrome'], {
+      cwd: path.resolve(__dirname, '..'),
+      env: { ...process.env, PUPPETEER_CACHE_DIR: CHROME_CACHE_DIR },
+    });
+    let out = '';
+    let done = false;
+    const timer = setTimeout(() => { if (!done) { done = true; try { child.kill(); } catch (_) {} reject(new Error('Chrome install (CLI) timed out after 5 minutes')); } }, 5 * 60 * 1000);
+    child.stdout.on('data', (d) => { out += d; });
+    child.stderr.on('data', (d) => { out += d; });
+    child.on('error', (e) => { if (!done) { done = true; clearTimeout(timer); reject(e); } });
+    child.on('close', (code) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      if (out.trim()) logger.info('wwebjs', 'Chrome install (CLI) output: ' + out.trim().slice(0, 500));
+      if (code === 0) resolve();
+      else reject(new Error('Chrome install (CLI) exited with code ' + code));
+    });
+  });
+}
+
+// Guarantee Chrome exists before WhatsApp connects. Returns true when
+// the executable is present (already installed, or just installed now).
+// Runs at most once at a time; concurrent connect() calls wait for the
+// install in progress instead of downloading twice.
+async function ensureChrome() {
+  if (chromeState.ready && chromeState.path && fs.existsSync(chromeState.path)) return true;
+  if (chromeState.installing) {
+    while (chromeState.installing) await new Promise((r) => setTimeout(r, 2000));
+    return chromeState.ready && !!chromeState.path && fs.existsSync(chromeState.path);
+  }
+  const buildId = puppeteerChromeBuildId();
+  if (!buildId) {
+    chromeState.lastInstallError = 'Could not determine the Chrome version puppeteer expects';
+    logger.error('wwebjs', chromeState.lastInstallError);
+    return false;
+  }
+  chromeState.buildId = buildId;
+  let exe = chromeExecutablePath(buildId);
+  if (exe && fs.existsSync(exe)) {
+    chromeState = { ...chromeState, ready: true, path: exe, lastInstallError: null };
+    logger.info('wwebjs', `Chrome ${buildId} found at ${exe} — no install needed.`);
+    return true;
+  }
+  chromeState.installing = true;
+  chromeState.lastInstallError = null;
+  setStatus({ connected: false, disabled: false, reason: `Installing Chrome ${buildId} (first start, ~1 min) — then WhatsApp will connect.` });
+  logger.info('wwebjs', `Chrome ${buildId} not found under ${CHROME_CACHE_DIR} — installing it now at runtime (the build-time install did not reach the server).`);
+  try {
+    let installed = false;
+    try {
+      const { install } = require('@puppeteer/browsers');
+      let lastPct = -1;
+      await install({
+        browser: 'chrome',
+        buildId,
+        cacheDir: CHROME_CACHE_DIR,
+        downloadProgressCallback: (downloaded, total) => {
+          const pct = total ? Math.floor((downloaded / total) * 100) : 0;
+          if (pct - lastPct >= 25) { lastPct = pct; logger.info('wwebjs', `Downloading Chrome… ${pct}%`); }
+        },
+      });
+      installed = true;
+    } catch (apiErr) {
+      logger.warn('wwebjs', '@puppeteer/browsers install failed (' + apiErr.message + ') — trying the puppeteer CLI instead.');
+      await installChromeViaCli(buildId);
+      installed = true;
+    }
+    if (!installed) throw new Error('Chrome install produced no result');
+    exe = chromeExecutablePath(buildId);
+    if (exe && fs.existsSync(exe)) {
+      chromeState = { ready: true, path: exe, buildId, lastInstallError: null, installing: false };
+      logger.info('wwebjs', `Chrome ${buildId} installed at ${exe}.`);
+      setStatus({ connected: false, disabled: false, reason: 'Chrome installed — connecting to WhatsApp…' });
+      return true;
+    }
+    throw new Error('Install finished but the Chrome executable is still missing at ' + (exe || CHROME_CACHE_DIR));
+  } catch (e) {
+    chromeState.installing = false;
+    chromeState.lastInstallError = e.message;
+    logger.error('wwebjs', 'Chrome install failed: ' + e.message);
+    setStatus({ connected: false, disabled: false, reason: 'Chrome install failed: ' + e.message + ' — will retry.' });
+    return false;
+  }
+}
+
 async function connect(_opts = {}) {
   if (!isWhatsAppEnabled()) {
     setStatus({ connected: false, disabled: true, lastQrAt, botJid, reason: 'ENABLE_WHATSAPP is not "true" — refusing to connect. No QR, no session, no login attempted.' });
@@ -413,6 +554,16 @@ async function connect(_opts = {}) {
     connecting = false;
     setStatus({ connected: false, disabled: false, reason: 'whatsapp-web.js package not installed: ' + e.message });
     logger.error('wwebjs', status.reason);
+    return { connected: false, disabled: false, reason: status.reason };
+  }
+
+  // Chrome must exist before the client is created — the runtime
+  // installs it if the build did not (see ensureChrome). On failure the
+  // reconnect loop retries, and ensureChrome runs again then.
+  const chromeOk = await ensureChrome();
+  if (!chromeOk) {
+    connecting = false;
+    scheduleReconnect();
     return { connected: false, disabled: false, reason: status.reason };
   }
 
@@ -674,5 +825,5 @@ module.exports = {
   removeGroupParticipant,
   requestPairingCode,
   // Exposed for tests/verification only — not part of the public API.
-  _internals: { normalizeMessage, resolveGroupJid },
+  _internals: { normalizeMessage, resolveGroupJid, ensureChrome, getChromeState: () => ({ ...chromeState }) },
 };
