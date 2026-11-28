@@ -523,16 +523,58 @@ function downloadChromeZip(url, destPath, timeoutMs) {
 
 // Extract the downloaded Chrome zip into the cache folder puppeteer
 // expects (…/chrome/linux-<buildId>/chrome-linux64/chrome) and verify
-// the executable. extract-zip is a dependency of @puppeteer/browsers,
-// so it is already in node_modules.
+// the executable. extract-zip HANGS on Render (proven 2026-11-28:
+// download finished 100% at 13:15, extraction still stuck 11 min
+// later with no error — while the same code extracts the same zip
+// locally in ~5s), so the native `unzip` CLI runs first (one process,
+// no Node stream pipeline), with the streaming `unzipper` package as
+// the fallback. Both are capped at 5 minutes so a stuck extraction
+// fails fast instead of hanging the connect loop forever.
 async function extractChromeZip(zipPath, buildId) {
-  const extract = require('extract-zip');
   const targetDir = path.join(CHROME_CACHE_DIR, 'chrome', `linux-${buildId}`);
-  await extract(zipPath, { dir: targetDir });
-  const exe = path.join(targetDir, 'chrome-linux64', 'chrome');
-  if (!fs.existsSync(exe)) throw new Error('Chrome zip extracted but the executable is missing at ' + exe);
-  try { fs.chmodSync(exe, 0o755); } catch (_) {}
-  return exe;
+  fs.mkdirSync(targetDir, { recursive: true });
+  const withTimeout = (promise, label) => Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error(label + ' timed out after 5 minutes')), 5 * 60 * 1000)),
+  ]);
+  const verify = () => {
+    const exe = path.join(targetDir, 'chrome-linux64', 'chrome');
+    if (!fs.existsSync(exe)) throw new Error('Chrome zip extracted but the executable is missing at ' + exe);
+    try { fs.chmodSync(exe, 0o755); } catch (_) {}
+    return exe;
+  };
+  // 1) Native unzip CLI.
+  try {
+    await withTimeout(new Promise((resolve, reject) => {
+      const { spawn } = require('child_process');
+      const child = spawn('unzip', ['-o', zipPath, '-d', targetDir], { stdio: ['ignore', 'pipe', 'pipe'] });
+      let errOut = '';
+      child.stderr.on('data', (d) => { errOut += d; });
+      child.on('error', (e) => reject(e));
+      child.on('close', (code) => {
+        if (code === 0) resolve();
+        else reject(new Error('unzip exited with code ' + code + (errOut ? ': ' + errOut.trim().slice(0, 200) : '')));
+      });
+    }), 'Chrome extraction (unzip CLI)');
+    return verify();
+  } catch (cliErr) {
+    logger.warn('wwebjs', 'Native unzip extraction failed (' + cliErr.message + ') — trying the unzipper package instead.');
+    try { fs.rmSync(targetDir, { recursive: true, force: true }); } catch (_) {}
+    fs.mkdirSync(targetDir, { recursive: true });
+  }
+  // 2) unzipper (streaming parser — a different mechanism from the
+  // random-access yauzl reader that extract-zip uses).
+  await withTimeout((async () => {
+    const { createReadStream } = require('fs');
+    const unzipper = require('unzipper');
+    await new Promise((resolve, reject) => {
+      createReadStream(zipPath)
+        .pipe(unzipper.Extract({ path: targetDir }))
+        .on('close', resolve)
+        .on('error', reject);
+    });
+  })(), 'Chrome extraction (unzipper)');
+  return verify();
 }
 
 // Guarantee Chrome exists before WhatsApp connects. Returns true when
