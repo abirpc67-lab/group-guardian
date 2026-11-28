@@ -463,36 +463,76 @@ function probeChromeDownload(buildId, timeoutMs) {
   });
 }
 
-// Fallback installer: the puppeteer CLI (same command the build runs),
-// spawned directly so it works even if @puppeteer/browsers cannot be
-// required. 5-minute cap; its output is logged, never swallowed.
-function installChromeViaCli(buildId) {
+// Direct Chrome download with plain https.get — the exact stack the
+// HEAD probe uses. @puppeteer/browsers' own downloader (https.request
+// + ProxyAgent) stalls at 0 bytes on Render even with the proxy env
+// vars removed (proven 2026-11-28: two 5-minute attempts, 0 bytes
+// each). This streams the zip straight to disk with progress, follows
+// redirects, and is capped at 5 minutes.
+function downloadChromeZip(url, destPath, timeoutMs) {
   return new Promise((resolve, reject) => {
-    const { spawn } = require('child_process');
-    const cli = path.resolve(__dirname, '..', 'node_modules', 'puppeteer', 'lib', 'cjs', 'puppeteer', 'node', 'cli.js');
-    const child = spawn(process.execPath, [cli, 'browsers', 'install', 'chrome'], {
-      cwd: path.resolve(__dirname, '..'),
-      env: { ...process.env, PUPPETEER_CACHE_DIR: CHROME_CACHE_DIR },
-    });
-    let out = '';
     let done = false;
-    const timer = setTimeout(() => { if (!done) { done = true; try { child.kill(); } catch (_) {} reject(new Error('Chrome install (CLI) timed out after 5 minutes')); } }, 5 * 60 * 1000);
-    child.stdout.on('data', (d) => { out += d; });
-    child.stderr.on('data', (d) => { out += d; });
-    child.on('error', (e) => { if (!done) { done = true; clearTimeout(timer); reject(e); } });
-    child.on('close', (code) => {
+    let currentReq = null;
+    let currentFile = null;
+    const timer = setTimeout(() => {
+      if (done) return;
+      done = true;
+      try { if (currentReq) currentReq.destroy(); } catch (_) {}
+      try { if (currentFile) currentFile.destroy(); } catch (_) {}
+      reject(new Error('Chrome download timed out after 5 minutes (stalled — downloaded ' + chromeState.downloadedBytes + ' of ' + (chromeState.totalBytes || '?') + ' bytes)'));
+    }, timeoutMs);
+    const finish = (err) => {
       if (done) return;
       done = true;
       clearTimeout(timer);
-      // Keep the CLI's own words in the status (not just the logs) so a
-      // failed install can be diagnosed from /api/status alone — no
-      // Render dashboard login needed to see why it failed.
-      chromeState.lastInstallLog = (chromeState.lastInstallLog ? chromeState.lastInstallLog + '\n' : '') + 'CLI: ' + out.trim().slice(0, 4000);
-      if (out.trim()) logger.info('wwebjs', 'Chrome install (CLI) output: ' + out.trim().slice(0, 500));
-      if (code === 0) resolve();
-      else reject(new Error('Chrome install (CLI) exited with code ' + code));
-    });
+      if (err) reject(err);
+      else resolve();
+    };
+    // The cache dir may not exist yet on a fresh host — the write
+    // stream fails with ENOENT if its parent folder is missing.
+    fs.mkdirSync(path.dirname(destPath), { recursive: true });
+    const get = (u, redirectsLeft) => {
+      currentReq = require('https').get(u, (res) => {
+        if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+          if (redirectsLeft <= 0) return finish(new Error('Chrome download: too many redirects'));
+          res.resume();
+          get(new URL(res.headers.location, u).toString(), redirectsLeft - 1);
+          return;
+        }
+        if (res.statusCode !== 200) {
+          res.resume();
+          return finish(new Error('Chrome download failed: server returned HTTP ' + res.statusCode + ' for ' + u));
+        }
+        chromeState.totalBytes = parseInt(res.headers['content-length'] || '0', 10) || 0;
+        currentFile = fs.createWriteStream(destPath);
+        currentFile.on('error', (e) => finish(e));
+        res.on('data', (chunk) => {
+          chromeState.downloadedBytes += chunk.length;
+          const total = chromeState.totalBytes;
+          chromeState.downloadPct = total ? Math.floor((chromeState.downloadedBytes / total) * 100) : 0;
+        });
+        res.on('error', (e) => finish(e));
+        res.pipe(currentFile);
+        currentFile.on('finish', () => finish(null));
+      });
+      currentReq.on('error', (e) => finish(e));
+    };
+    get(url, 5);
   });
+}
+
+// Extract the downloaded Chrome zip into the cache folder puppeteer
+// expects (…/chrome/linux-<buildId>/chrome-linux64/chrome) and verify
+// the executable. extract-zip is a dependency of @puppeteer/browsers,
+// so it is already in node_modules.
+async function extractChromeZip(zipPath, buildId) {
+  const extract = require('extract-zip');
+  const targetDir = path.join(CHROME_CACHE_DIR, 'chrome', `linux-${buildId}`);
+  await extract(zipPath, { dir: targetDir });
+  const exe = path.join(targetDir, 'chrome-linux64', 'chrome');
+  if (!fs.existsSync(exe)) throw new Error('Chrome zip extracted but the executable is missing at ' + exe);
+  try { fs.chmodSync(exe, 0o755); } catch (_) {}
+  return exe;
 }
 
 // Guarantee Chrome exists before WhatsApp connects. Returns true when
@@ -548,52 +588,58 @@ async function ensureChrome() {
     const probe = await probeChromeDownload(buildId, 10000);
     chromeState.lastInstallLog = 'Probe: ' + probe;
     logger.info('wwebjs', 'Chrome download probe: ' + probe);
-    if (/TIMEOUT|ERROR/.test(probe)) {
-      throw new Error('Chrome download server unreachable from this host (' + probe + ') — download would hang; not attempting it.');
-    }
+    // The probe only checks Google. If Google is unreachable, skip it
+    // and go straight to the GitHub release — do not block the second
+    // source on the first one's failure.
+    const googleReachable = !/TIMEOUT|ERROR/.test(probe);
+    if (!googleReachable) logger.warn('wwebjs', 'Google CDN unreachable from this host — skipping it and trying the GitHub release.');
     // @puppeteer/browsers routes downloads through ProxyAgent, which
     // reads HTTP(S)_PROXY env vars. On Render those vars point at a
     // proxy that stalls large downloads: the direct HEAD probe above
     // returns HTTP 200, but the GET through the proxy receives 0 bytes
     // in 5 minutes (proven 2026-11-28). Direct internet works from
-    // Render (the probe proves it), so drop the proxy vars and go
-    // direct — for this install and for the CLI fallback (it inherits
-    // this process's env).
+    // Render (the probe proves it), so drop the proxy vars — the
+    // direct download below goes straight out.
     const proxyVars = ['HTTP_PROXY', 'HTTPS_PROXY', 'http_proxy', 'https_proxy'].filter((v) => process.env[v]);
     if (proxyVars.length) {
       logger.warn('wwebjs', `Removing proxy env vars for the Chrome download (${proxyVars.join(', ')}) — the proxy stalls large downloads; direct works.`);
       for (const v of proxyVars) delete process.env[v];
     }
     process.env.NO_PROXY = '*';
-    try {
-      const { install } = require('@puppeteer/browsers');
-      let lastPct = -1;
-      const installPromise = install({
-        browser: 'chrome',
-        buildId,
-        cacheDir: CHROME_CACHE_DIR,
-        downloadProgressCallback: (downloaded, total) => {
-          chromeState.downloadedBytes = downloaded;
-          chromeState.totalBytes = total;
-          const pct = total ? Math.floor((downloaded / total) * 100) : 0;
-          chromeState.downloadPct = pct;
-          if (pct - lastPct >= 25) { lastPct = pct; logger.info('wwebjs', `Downloading Chrome… ${pct}%`); }
-        },
-      });
-      const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('Chrome download timed out after 5 minutes (stalled — downloaded ' + chromeState.downloadedBytes + ' of ' + (chromeState.totalBytes || '?') + ' bytes)')), 5 * 60 * 1000));
-      await Promise.race([installPromise, timeoutPromise]);
-      installed = true;
-    } catch (apiErr) {
-      chromeState.lastInstallLog = (chromeState.lastInstallLog ? chromeState.lastInstallLog + '\n' : '') + 'API: ' + apiErr.message;
-      // A timed-out download may still be finishing in the background —
-      // do NOT start a second installer (CLI) into the same folder now.
-      // The reconnect loop retries ensureChrome later, and a completed
-      // background download is then found ready.
-      if (/timed out/.test(apiErr.message)) throw apiErr;
-      logger.warn('wwebjs', '@puppeteer/browsers install failed (' + apiErr.message + ') — trying the puppeteer CLI instead.');
-      await installChromeViaCli(buildId);
-      installed = true;
+    // @puppeteer/browsers' own downloader stalls at 0 bytes on Render
+    // even with the proxy vars removed (proven 2026-11-28), so the
+    // install() / CLI paths are NOT used here. Download the zip with
+    // plain https.get (the exact stack the HEAD probe uses) and
+    // extract it ourselves. Google first; the GitHub release second
+    // (Render clones from GitHub on every deploy, so that host is
+    // proven reachable from here).
+    const googleUrl = `https://storage.googleapis.com/chrome-for-testing-public/${buildId}/linux64/chrome-linux64.zip`;
+    const githubUrl = `https://github.com/abirpc67-lab/group-guardian/releases/download/chrome-${buildId}/chrome-${buildId}-linux64.zip`;
+    const sources = googleReachable ? [['Google CDN', googleUrl], ['GitHub release', githubUrl]] : [['GitHub release', githubUrl]];
+    const zipPath = path.join(CHROME_CACHE_DIR, `chrome-${buildId}-linux64.zip`);
+    let lastDlErr = null;
+    for (const [srcName, srcUrl] of sources) {
+      try {
+        chromeState.downloadedBytes = 0;
+        chromeState.totalBytes = 0;
+        chromeState.downloadPct = 0;
+        logger.info('wwebjs', `Downloading Chrome ${buildId} from ${srcName}…`);
+        await downloadChromeZip(srcUrl, zipPath, 5 * 60 * 1000);
+        await extractChromeZip(zipPath, buildId);
+        installed = true;
+        logger.info('wwebjs', `Chrome ${buildId} downloaded from ${srcName} and extracted.`);
+        break;
+      } catch (e) {
+        lastDlErr = e;
+        chromeState.lastInstallLog = (chromeState.lastInstallLog ? chromeState.lastInstallLog + '\n' : '') + srcName + ': ' + e.message;
+        logger.warn('wwebjs', `Chrome download from ${srcName} failed (${e.message})`);
+        try { fs.rmSync(zipPath, { force: true }); } catch (_) {}
+        // Clean a partial extraction before the next source tries.
+        try { fs.rmSync(chromeFolder, { recursive: true, force: true }); } catch (_) {}
+      }
     }
+    if (!installed) throw lastDlErr || new Error('Chrome download failed from both sources');
+    try { fs.rmSync(zipPath, { force: true }); } catch (_) {}
     if (!installed) throw new Error('Chrome install produced no result');
     exe = chromeExecutablePath(buildId);
     if (exe && fs.existsSync(exe)) {
