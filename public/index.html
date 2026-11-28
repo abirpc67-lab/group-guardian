@@ -334,7 +334,7 @@ async function loadConnQr(){
     if(img.src&&img.src.indexOf('blob:')===0)URL.revokeObjectURL(img.src);
     img.src=URL.createObjectURL(blob);
     img.style.display='';
-    if(note)note.textContent='Scan this QR with the bot number\'s WhatsApp → Linked Devices → Link a Device. It expires in ~20 seconds — press Refresh for a new one.';
+    if(note)note.textContent='Scan this QR with the bot number\'s WhatsApp → Linked Devices → Link a Device. It expires in ~20 seconds — a fresh one loads automatically.';
   }catch(e){if(note)note.textContent='Could not load the QR: '+esc(e.message||e);}
 }
 // Valid-time helpers for the QR / pairing code (WhatsApp Connection page
@@ -358,22 +358,41 @@ function validityLine(wa){
   if(wa.connected)return '<p class="valid-line">✅ Connected'+(wa.botJid?' as <b>'+esc(wa.botJid)+'</b>':'')+' — no QR or code needed.</p>';
   const parts=[];
   if(wa.lastQrAt){
-    parts.push('📷 <b>QR code</b> — ⏱️ <span class="cd" data-until="'+esc(wa.qrValidUntil||'')+'">'+esc(fmtLeft(wa.qrExpiresInSec))+'</span> (valid until <b>'+esc(fmtClock(wa.qrValidUntil||''))+'</b> Dhaka)');
+    parts.push('📷 <b>QR code</b> — ⏱️ <span class="cd" data-kind="qr" data-until="'+esc(wa.qrValidUntil||'')+'">'+esc(fmtLeft(wa.qrExpiresInSec))+'</span> (valid until <b>'+esc(fmtClock(wa.qrValidUntil||''))+'</b> Dhaka)');
   }
   if(wa.pairingCode){
-    parts.push('🔢 <b>Pairing code '+esc(wa.pairingCode)+'</b> — ⏱️ <span class="cd" data-until="'+esc(wa.codeValidUntil||'')+'">'+esc(fmtLeft(wa.codeExpiresInSec))+'</span> (valid until <b>'+esc(fmtClock(wa.codeValidUntil||''))+'</b> Dhaka)');
+    parts.push('🔢 <b>Pairing code '+esc(wa.pairingCode)+'</b> — ⏱️ <span class="cd" data-kind="code" data-until="'+esc(wa.codeValidUntil||'')+'">'+esc(fmtLeft(wa.codeExpiresInSec))+'</span> (valid until <b>'+esc(fmtClock(wa.codeValidUntil||''))+'</b> Dhaka)');
   }
   if(!parts.length)return '<p class="valid-line">No QR or pairing code right now — the bot is starting, or WhatsApp is disabled. Press Refresh after the bot starts.</p>';
   return '<p class="valid-line">'+parts.join('<br>')+'</p>';
 }
 // Tick every second: update every countdown span from its data-until.
+// When a QR countdown hits 0, fetch a fresh QR automatically (same as
+// pressing Refresh) — the QR image used to sit stale until the user pressed
+// Refresh, even though the server rotates the QR every ~20s.
+let _qrAutoAt=0;
 setInterval(()=>{
+  let qrExpired=false;
   document.querySelectorAll('.cd[data-until]').forEach(el=>{
     const until=new Date(el.getAttribute('data-until')).getTime();
     if(isNaN(until))return;
     const sec=Math.max(0,Math.round((until-Date.now())/1000));
     el.textContent=fmtLeft(sec);
+    if(sec===0&&el.getAttribute('data-kind')==='qr')qrExpired=true;
   });
+  if(qrExpired&&Date.now()-_qrAutoAt>20000){
+    _qrAutoAt=Date.now();
+    (async()=>{
+      try{
+        if(currentSection==='connection'){
+          DATA.status=(await api('/api/status')).data||{};
+          render('connection'); // re-renders + loadConnQr() fetches a fresh QR
+        }
+      }catch(e){}
+      const box=document.getElementById('connectBox');
+      if(box&&box.style.display!=='none'&&box.querySelector('.connect-qr img'))showConnect();
+    })();
+  }
 },1000);
 function table(rows,cols){
   if(!rows.length)return '<p class="sub empty">কোনো ডেটা নেই (DEMO)।</p>';
@@ -547,7 +566,7 @@ async function showConnect(){
         const when=d.issuedAt?new Date(d.issuedAt).toLocaleTimeString('en-GB',{timeZone:'Asia/Dhaka',hour:'2-digit',minute:'2-digit',second:'2-digit'}):'';
         const codeUntil=d.issuedAt?new Date(new Date(d.issuedAt).getTime()+180000).toISOString():'';
         const codeLeft=d.issuedAt?Math.max(0,Math.round((new Date(codeUntil).getTime()-Date.now())/1000)):null;
-        codeHtml='<p class="sub" style="text-align:center;margin-bottom:4px">…or type this pairing code instead (same link, no scan needed):</p><div class="connect-code">'+esc(d.code)+'</div><p class="connect-note">Issued at '+esc(when)+' Dhaka — ⏱️ <span class="cd" data-until="'+esc(codeUntil)+'">'+esc(fmtLeft(codeLeft))+'</span> (valid until <b>'+esc(fmtClock(codeUntil))+'</b> Dhaka). A new code comes every 3 minutes.</p>';
+        codeHtml='<p class="sub" style="text-align:center;margin-bottom:4px">…or type this pairing code instead (same link, no scan needed):</p><div class="connect-code">'+esc(d.code)+'</div><p class="connect-note">Issued at '+esc(when)+' Dhaka — ⏱️ <span class="cd" data-kind="code" data-until="'+esc(codeUntil)+'">'+esc(fmtLeft(codeLeft))+'</span> (valid until <b>'+esc(fmtClock(codeUntil))+'</b> Dhaka). A new code comes every 3 minutes.</p>';
       }
     }
   }catch(e){}
@@ -568,7 +587,7 @@ async function showConnect(){
     _qrUrl=URL.createObjectURL(blob);
     // Valid time: the server says when this QR stops working (WhatsApp
     // rotates the QR every ~20s). Show the exact valid-until + countdown.
-    const qrValid=wa.qrValidUntil?('<br>⏱️ <span class="cd" data-until="'+esc(wa.qrValidUntil)+'">'+esc(fmtLeft(wa.qrExpiresInSec))+'</span> (valid until <b>'+esc(fmtClock(wa.qrValidUntil))+'</b> Dhaka) — scan it quickly, a fresh QR comes automatically.'):('<br>Scan it quickly — it expires soon.');
+    const qrValid=wa.qrValidUntil?('<br>⏱️ <span class="cd" data-kind="qr" data-until="'+esc(wa.qrValidUntil)+'">'+esc(fmtLeft(wa.qrExpiresInSec))+'</span> (valid until <b>'+esc(fmtClock(wa.qrValidUntil))+'</b> Dhaka) — scan it quickly, a fresh QR comes automatically.'):('<br>Scan it quickly — it expires soon.');
     box.innerHTML=statusHtml+'<div class="connect-qr"><img src="'+_qrUrl+'" alt="WhatsApp QR code"></div><p class="connect-note">Scan this QR with the bot number\'s WhatsApp → <b>Linked Devices → Link a Device</b>.'+qrValid+' Press Refresh for a new one.</p>'+codeHtml+'<p style="text-align:center;margin-top:14px"><button class="btn ghost" onclick="showConnect()">↻ Refresh QR</button></p>';
   }catch(e){
     box.innerHTML=statusHtml+'<div class="connect-err">⚠️ Could not load QR: '+esc(e.message||e)+'</div>'+codeHtml;
