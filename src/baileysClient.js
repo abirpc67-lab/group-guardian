@@ -27,7 +27,11 @@ const logger = require('./logger');
 const BROWSER_IDENTITY = ['Chrome (Windows)', 'Chrome', '140.0.6099.109'];
 const SESSION_ID = 'main';
 const MAX_BACKOFF_MS = 5 * 60 * 1000; // ~5 min
-const QR_TIMEOUT_MS = 120 * 1000; // 2 min per QR — owner gets time to scan
+const QR_TIMEOUT_MS = 600 * 1000; // 10 min per QR — the socket kept dying at
+// every 2-min QR refresh (428 → 401), killing the pairing code with it.
+// A longer window gives the owner time to type the code. The QR image
+// itself goes stale after ~2 min server-side, but the owner links by
+// pairing code, not by scanning — so the code's window matters, not the QR's.
 const GROUP_META_CACHE_MS = 5 * 60 * 1000;
 const DEMO_GROUP_JID = 'demo-group@demo.local';
 
