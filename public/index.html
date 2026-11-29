@@ -10,25 +10,25 @@
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 :root{
-  --bg:#0b0918;--bg2:#100d24;--surface:#171230;--surface2:#1e183f;--surface3:#2a2060;
-  --text:#f5f3ff;--muted:#a49ec7;--muted2:#7d76a6;
-  --border:#2b2352;--border2:#3d3272;
-  --accent:#8b5cf6;--accent2:#d946ef;--gold:#fbbf24;--accent-soft:rgba(139,92,246,.16);
+  --bg:#070b09;--bg2:#0b120e;--surface:#101a14;--surface2:#16241b;--surface3:#1e3325;
+  --text:#eef7f0;--muted:#9db8a6;--muted2:#6b8577;
+  --border:#1e2f25;--border2:#2c4636;
+  --accent:#25d366;--accent2:#10b981;--gold:#fbbf24;--accent-soft:rgba(37,211,102,.16);
   --warn:#f59e0b;--warn-soft:rgba(245,158,11,.14);
   --danger:#f43f5e;--danger-soft:rgba(244,63,94,.12);
   --info:#22d3ee;--info-soft:rgba(34,211,238,.12);
-  --ok:#34d399;--ok-soft:rgba(52,211,153,.14);
-  --grad:linear-gradient(135deg,#7c3aed 0%,#c026d3 55%,#e879f9 100%);
+  --ok:#4ade80;--ok-soft:rgba(74,222,128,.14);
+  --grad:linear-gradient(135deg,#059669 0%,#25d366 55%,#86efac 100%);
   --grad-gold:linear-gradient(135deg,#f59e0b,#fbbf24);
-  --shadow:0 12px 32px rgba(5,2,20,.45);
-  --r:16px;
+  --shadow:0 12px 32px rgba(2,10,5,.5);
+  --r:20px;
 }
 html{scrollbar-color:var(--border2) transparent}
 body{
   background:
-    radial-gradient(900px 520px at 85% -10%,rgba(139,92,246,.22),transparent 60%),
-    radial-gradient(720px 460px at -10% 105%,rgba(217,70,239,.14),transparent 60%),
-    radial-gradient(520px 320px at 50% 120%,rgba(251,191,36,.07),transparent 60%),
+    radial-gradient(900px 520px at 85% -10%,rgba(37,211,102,.20),transparent 60%),
+    radial-gradient(720px 460px at -10% 105%,rgba(16,185,129,.13),transparent 60%),
+    radial-gradient(520px 320px at 50% 120%,rgba(251,191,36,.06),transparent 60%),
     var(--bg);
   color:var(--text);
   font-family:'Inter','Noto Sans Bengali',system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;
@@ -36,39 +36,39 @@ body{
 }
 /* ---------- Sidebar ---------- */
 aside{
-  width:272px;flex-shrink:0;position:sticky;top:0;height:100vh;overflow:auto;
-  background:linear-gradient(180deg,#150f31 0%,#0d0a1f 100%);
+  width:250px;flex-shrink:0;position:sticky;top:0;height:100vh;overflow:auto;
+  background:linear-gradient(180deg,#0d1f14 0%,#081009 100%);
   border-right:1px solid var(--border);padding:22px 14px 24px;
 }
 .logo{display:flex;align-items:center;gap:12px;padding:4px 6px 18px;border-bottom:1px solid var(--border);margin-bottom:18px}
 .logo-mark{
   width:46px;height:46px;border-radius:14px;flex-shrink:0;display:flex;align-items:center;justify-content:center;
-  font-size:23px;background:var(--grad);box-shadow:0 8px 22px rgba(192,38,211,.45);
+  font-size:23px;background:var(--grad);box-shadow:0 8px 22px rgba(37,211,102,.4);
 }
-.logo h1{font-size:17px;letter-spacing:.4px;line-height:1.2;background:linear-gradient(90deg,#fff,#e9d5ff 60%,#fbbf24);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.logo h1{font-size:17px;letter-spacing:.4px;line-height:1.2;background:linear-gradient(90deg,#fff,#bbf7d0 60%,#25d366);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
 .logo .tag{font-size:10.5px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-top:2px}
 .menu-label{font-size:10.5px;letter-spacing:2.2px;color:var(--muted2);text-transform:uppercase;padding:0 10px;margin:2px 0 8px}
 aside nav button{
   display:flex;align-items:center;gap:11px;width:100%;text-align:left;background:none;border:0;
-  color:#cfc8f2;padding:9px 10px;border-radius:12px;cursor:pointer;font-size:13.5px;font-weight:500;
+  color:#c9dccd;padding:9px 10px;border-radius:12px;cursor:pointer;font-size:13.5px;font-weight:500;
   transition:background .15s,color .15s,transform .15s;
 }
 aside nav button .ico{
   font-size:15px;width:32px;height:32px;flex-shrink:0;display:flex;align-items:center;justify-content:center;
-  background:rgba(139,92,246,.13);border:1px solid rgba(139,92,246,.18);border-radius:9px;
+  background:rgba(37,211,102,.12);border:1px solid rgba(37,211,102,.22);border-radius:9px;
 }
 aside nav button:hover{background:var(--surface2);color:#fff;transform:translateX(2px)}
-aside nav button.active{background:linear-gradient(90deg,rgba(139,92,246,.30),rgba(217,70,239,.10));color:#f3e8ff;box-shadow:inset 2px 0 0 var(--accent2)}
+aside nav button.active{background:linear-gradient(90deg,rgba(37,211,102,.28),rgba(16,185,129,.08));color:#eafff3;box-shadow:inset 2px 0 0 var(--accent)}
 aside nav button.active .ico{background:var(--grad);border-color:transparent}
 .side-foot{margin-top:20px;padding:14px 10px 0;border-top:1px solid var(--border);font-size:11.5px;color:var(--muted2);line-height:1.8}
 .side-foot b{color:var(--muted)}
 /* ---------- Main ---------- */
-main{flex:1;padding:0 28px 40px;max-width:1180px;min-width:0}
+main{flex:1;padding:0 28px 40px;max-width:1220px;min-width:0}
 .topbar{
   position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:12px;
-  padding:14px 4px;margin:0 -4px 6px;
-  background:rgba(11,9,24,.82);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
-  border-bottom:1px solid var(--border);
+  padding:12px 16px;margin:14px 0 10px;
+  background:rgba(10,17,13,.85);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  border:1px solid var(--border);border-radius:18px;
 }
 .topbar .crumb{font-size:13px;color:var(--muted)}
 .topbar .crumb b{color:var(--text);font-size:14px}
@@ -91,7 +91,7 @@ p.sub{color:var(--muted);margin-bottom:16px;font-size:14px}
 /* ---------- Stat cards ---------- */
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:14px;margin-bottom:20px}
 .card{
-  position:relative;overflow:hidden;background:linear-gradient(180deg,var(--surface),#120e26);
+  position:relative;overflow:hidden;background:linear-gradient(180deg,var(--surface),#0c130e);
   border:1px solid var(--border);border-radius:var(--r);padding:18px 16px 16px;
   box-shadow:var(--shadow);transition:transform .15s,border-color .15s;
 }
@@ -100,53 +100,53 @@ p.sub{color:var(--muted);margin-bottom:16px;font-size:14px}
 .card:nth-child(3)::before{background:linear-gradient(90deg,#f59e0b,#fbbf24)}
 .card:nth-child(4)::before{background:linear-gradient(90deg,#f43f5e,#fb7185)}
 .card:nth-child(5)::before{background:linear-gradient(90deg,#22d3ee,#818cf8)}
-.card:nth-child(6)::before{background:linear-gradient(90deg,#e879f9,#a78bfa)}
+.card:nth-child(6)::before{background:linear-gradient(90deg,#4ade80,#a3e635)}
 .card:hover{transform:translateY(-3px);border-color:var(--border2)}
-.card .ic{font-size:20px;display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:11px;background:rgba(139,92,246,.14);border:1px solid rgba(139,92,246,.2);margin-bottom:10px}
-.card b{font-size:32px;display:block;line-height:1.1;background:linear-gradient(90deg,#fff,#ddd6fe);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.card .ic{font-size:20px;display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:11px;background:rgba(37,211,102,.14);border:1px solid rgba(37,211,102,.22);margin-bottom:10px}
+.card b{font-size:32px;display:block;line-height:1.1;background:linear-gradient(90deg,#fff,#bbf7d0);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
 .card span{color:var(--muted);font-size:12.5px;letter-spacing:.4px;text-transform:uppercase}
 /* ---------- Tables ---------- */
 .table-wrap{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);overflow:auto;box-shadow:var(--shadow)}
 table{width:100%;border-collapse:collapse;min-width:560px}
 th,td{padding:11px 14px;text-align:left;font-size:13.5px}
-th{color:#c4b5fd;font-size:11px;letter-spacing:1.4px;text-transform:uppercase;border-bottom:1px solid var(--border);background:rgba(139,92,246,.07);position:sticky;top:0}
-td{border-bottom:1px solid rgba(43,35,82,.7)}
+th{color:#86efac;font-size:11px;letter-spacing:1.4px;text-transform:uppercase;border-bottom:1px solid var(--border);background:rgba(37,211,102,.07);position:sticky;top:0}
+td{border-bottom:1px solid rgba(30,47,37,.7)}
 tr:last-child td{border-bottom:0}
 tbody tr{transition:background .12s}
-tbody tr:hover{background:rgba(139,92,246,.07)}
+tbody tr:hover{background:rgba(37,211,102,.07)}
 /* ---------- Buttons / forms ---------- */
 button.btn{
-  background:var(--grad);color:#fff;border:0;padding:9px 16px;border-radius:11px;cursor:pointer;
-  font-weight:700;font-size:13.5px;box-shadow:0 6px 18px rgba(192,38,211,.35);transition:transform .12s,box-shadow .12s,filter .12s;
+  background:var(--grad);color:#04160c;border:0;padding:9px 16px;border-radius:11px;cursor:pointer;
+  font-weight:700;font-size:13.5px;box-shadow:0 6px 18px rgba(37,211,102,.35);transition:transform .12s,box-shadow .12s,filter .12s;
 }
 button.btn:hover{transform:translateY(-1px);filter:brightness(1.1)}
 button.btn:active{transform:none}
 button.btn.danger{background:linear-gradient(135deg,#f43f5e,#e11d48);color:#fff;box-shadow:0 6px 16px rgba(244,63,94,.3)}
 button.btn.ghost{background:var(--surface2);color:var(--text);border:1px solid var(--border2);box-shadow:none}
 button.btn.ghost:hover{border-color:var(--accent2);color:#fff}
-.toggle-row{display:flex;justify-content:space-between;align-items:center;gap:12px;background:linear-gradient(180deg,var(--surface),#120e26);border:1px solid var(--border);border-radius:12px;padding:13px 16px;margin-bottom:10px;box-shadow:var(--shadow)}
+.toggle-row{display:flex;justify-content:space-between;align-items:center;gap:12px;background:linear-gradient(180deg,var(--surface),#0c130e);border:1px solid var(--border);border-radius:12px;padding:13px 16px;margin-bottom:10px;box-shadow:var(--shadow)}
 .toggle-row label{font-size:14.5px;font-weight:500}
 .toggle-row label small{color:var(--muted);font-weight:400}
-input[type=checkbox]{appearance:none;-webkit-appearance:none;width:48px;height:27px;border-radius:999px;background:#2b2352;border:1px solid var(--border2);position:relative;cursor:pointer;flex-shrink:0;transition:background .2s}
+input[type=checkbox]{appearance:none;-webkit-appearance:none;width:48px;height:27px;border-radius:999px;background:#1e2f25;border:1px solid var(--border2);position:relative;cursor:pointer;flex-shrink:0;transition:background .2s}
 input[type=checkbox]::after{content:'';position:absolute;top:2px;left:2px;width:21px;height:21px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 2px 6px rgba(0,0,0,.4)}
 input[type=checkbox]:checked{background:var(--grad)}
 input[type=checkbox]:checked::after{transform:translateX(21px)}
-textarea{width:100%;background:#120e26;color:var(--text);border:1px solid var(--border);border-radius:12px;padding:12px;font-size:14px;font-family:inherit;resize:vertical}
-textarea:focus{outline:2px solid rgba(139,92,246,.5);border-color:var(--accent)}
-pre{background:#120e26;border:1px solid var(--border);border-radius:12px;padding:16px;overflow:auto;font-size:12.5px;line-height:1.6;white-space:pre-wrap;font-family:ui-monospace,'SF Mono',Consolas,monospace;color:#d6cdf5}
+textarea{width:100%;background:#0c130e;color:var(--text);border:1px solid var(--border);border-radius:12px;padding:12px;font-size:14px;font-family:inherit;resize:vertical}
+textarea:focus{outline:2px solid rgba(37,211,102,.5);border-color:var(--accent)}
+pre{background:#0c130e;border:1px solid var(--border);border-radius:12px;padding:16px;overflow:auto;font-size:12.5px;line-height:1.6;white-space:pre-wrap;font-family:ui-monospace,'SF Mono',Consolas,monospace;color:#c9e8d2}
 .status-ok{color:#6ee7b7;font-weight:700}.status-off{color:#fbbf24;font-weight:700}
 .empty{padding:18px;color:var(--muted);font-size:14px}
 /* ---------- Connect WhatsApp card ---------- */
-.connect-card{position:relative;overflow:hidden;background:linear-gradient(180deg,#1d1539,#120e26);border:1px solid var(--border2);border-radius:var(--r);padding:22px;box-shadow:var(--shadow);margin-bottom:20px}
-.connect-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,#8b5cf6,#d946ef,#fbbf24)}
+.connect-card{position:relative;overflow:hidden;background:linear-gradient(180deg,#122019,#0c130e);border:1px solid var(--border2);border-radius:var(--r);padding:22px;box-shadow:var(--shadow);margin-bottom:20px}
+.connect-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,#059669,#25d366,#a3e635)}
 .connect-card h3{margin:0 0 6px;font-size:19px}
 .connect-card p{color:var(--muted);font-size:14px;margin-bottom:14px}
 .connect-card .btn-big{padding:13px 24px;font-size:15px}
 .connect-box{margin-top:16px;border-top:1px solid var(--border);padding-top:16px}
 .connect-status{font-size:14px;margin-bottom:12px}
 .connect-qr{text-align:center}
-.connect-qr img{width:320px;max-width:100%;height:auto;border:10px solid #fff;border-radius:14px;background:#fff;box-shadow:0 0 0 4px rgba(139,92,246,.3),0 20px 50px rgba(0,0,0,.5)}
-.connect-code{font-size:34px;font-weight:800;letter-spacing:6px;text-align:center;background:#120e26;border:1px dashed var(--border2);border-radius:12px;padding:14px;margin:12px 0;color:#f3e8ff}
+.connect-qr img{width:320px;max-width:100%;height:auto;border:10px solid #fff;border-radius:14px;background:#fff;box-shadow:0 0 0 4px rgba(37,211,102,.35),0 20px 50px rgba(0,0,0,.5)}
+.connect-code{font-size:34px;font-weight:800;letter-spacing:6px;text-align:center;background:#0c130e;border:1px dashed var(--border2);border-radius:12px;padding:14px;margin:12px 0;color:#dcfce7}
 .connect-err{color:#fbbf24;background:var(--warn-soft);border:1px solid rgba(245,158,11,.35);border-radius:10px;padding:12px 14px;font-size:14px}
 .connect-note{color:var(--muted);font-size:13px;text-align:center;margin-top:10px}
 /* Status banner — plain-language "what is happening / what to do next" */
@@ -160,18 +160,18 @@ pre{background:#120e26;border:1px solid var(--border);border-radius:12px;padding
 /* Numbered steps (Connect card) */
 .steps{margin:0 0 14px;padding:0;list-style:none;counter-reset:step}
 .steps li{counter-increment:step;display:flex;gap:12px;align-items:flex-start;padding:9px 0;font-size:14.5px;color:var(--muted)}
-.steps li::before{content:counter(step);flex-shrink:0;width:26px;height:26px;border-radius:50%;background:var(--grad);color:#fff;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center;margin-top:1px}
+.steps li::before{content:counter(step);flex-shrink:0;width:26px;height:26px;border-radius:50%;background:var(--grad);color:#04160c;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center;margin-top:1px}
 .steps li b{color:var(--text)}
 /* Status panel — plain-language connection details (no raw JSON) */
-.status-panel{background:linear-gradient(180deg,var(--surface),#120e26);border:1px solid var(--border2);border-radius:12px;padding:6px 16px;margin:12px 0}
+.status-panel{background:linear-gradient(180deg,var(--surface),#0c130e);border:1px solid var(--border2);border-radius:12px;padding:6px 16px;margin:12px 0}
 .sp-row{display:flex;justify-content:space-between;gap:16px;padding:11px 0;border-bottom:1px solid rgba(43,35,82,.7);font-size:14px}
 .sp-row:last-child{border-bottom:0}
 .sp-row span{color:var(--muted);flex-shrink:0}
 .sp-row b{color:var(--text);text-align:right}
 /* Valid-time line (QR / pairing code) on the WhatsApp Connection page */
-.valid-line{background:linear-gradient(180deg,var(--surface),#120e26);border:1px solid var(--border2);border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.9;margin:12px 0}
+.valid-line{background:linear-gradient(180deg,var(--surface),#0c130e);border:1px solid var(--border2);border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.9;margin:12px 0}
 .valid-line b{color:#fff}
-.valid-line .cd{font-weight:700;color:#e879f9}
+.valid-line .cd{font-weight:700;color:#4ade80}
 @media(max-width:820px){
   body{flex-direction:column}
   aside{width:100%;height:auto;position:static;padding:14px 12px}
@@ -219,7 +219,7 @@ pre{background:#120e26;border:1px solid var(--border);border-radius:12px;padding
   </div>
   <div class="menu-label">Dashboard Menu</div>
   <nav id="nav"></nav>
-  <div class="side-foot">☁️ <b>Render • Singapore</b><br>Starter $7/mo — always on<br>🛡️ Bot: WhatsApp Web<br>👥 Group: Online Earning BD</div>
+  <div class="side-foot">☁️ <b>Enzonic • Free</b><br>$0/mo — free forever<br>🛡️ Bot: WhatsApp Web<br>👥 Group: Online Earning BD</div>
 </aside>
 <main>
   <div class="topbar">
@@ -514,7 +514,7 @@ function render(id){
   admins:`${badge()}<h2>Admin Management</h2><p class="sub">Group admins and bot admins are separate levels.</p>`+table(DATA.admins,[['name','Name'],['jid','ID (DEMO)'],['role','Role'],['level','Level']]),
   database:`${badge()}<h2>Database Status</h2><p class="sub">SQLite engine: ${esc(st.sqliteEngine||'')} • Tables: admins, members, warnings, moderation_logs, group_settings, bot_sessions, message_history, welcome_settings, banned_members, removed_members, media_logs, link_logs, spam_logs, bot_activity_logs, system_errors (15 tables).</p><pre>${esc(JSON.stringify(s,null,2))}</pre>`,
   botstatus:`${badge()}<h2>Bot Connection Status</h2><p class="sub">Bot is running in DEMO mode. WhatsApp: <span class="status-off">DISABLED</span>.</p><pre>${esc(JSON.stringify(st,null,2))}</pre>`,
-  hosting:`${badge()}<h2>Hosting Status</h2><p class="sub">Deployed on Render — <b>group-guardian-z44n.onrender.com</b> (Singapore). Starter plan ($7/mo) — always on, never sleeps. Kerit migration CANCELLED — the bot needs ~500 MB RAM, Kerit free gives only 256 MB.</p><pre>${esc(JSON.stringify({service:'group-guardian',url:'https://group-guardian-z44n.onrender.com',plan:'Starter $7/mo (live)',region:'Singapore'},null,2))}</pre>`,
+  hosting:`${badge()}<h2>Hosting Status</h2><p class="sub">Live on Enzonic Free — <b>de14.enzonic.com:24465</b> (Germany). Free tier ($0/mo) — 512 MB RAM, Node v24. Free tier sleeps when nobody is online; a Suga deploy is in progress as a second host.</p><pre>${esc(JSON.stringify({service:'group-guardian',url:'http://de14.enzonic.com:24465/',plan:'Free $0/mo (live)',region:'Germany (Edge Node 14)'},null,2))}</pre>`,
   syslogs:`${badge()}<h2>System Logs</h2><p class="sub">Bot activity + system errors (DEMO).</p><div id="sysTable"><button class="btn ghost" onclick="loadSysLogs()">Load System Logs</button></div>`,
   settings:`${badge()}<h2>Bot Settings</h2><p class="sub">Toggle a rule — it POSTs to /api/settings and takes effect in the engine immediately.</p>`+toggleRow('auto_remove_on_3rd_warning','Auto-remove on 3rd warning (default ON — bot removes member)')+toggleRow('link_protection','Link Protection')+toggleRow('spam_protection','Spam Protection')+toggleRow('badwords_protection','Bad-words Filter')+`<h3 style="margin:16px 0 8px">Banned Words</h3><p class="sub">One word per line (English, Banglish or Bengali). A regular member using any of these words gets a warning on the 1/3 → 2/3 → 3/3 ladder.</p><textarea id="bwBox" rows="8">${esc(bannedWordsText())}</textarea><br><br><button class="btn" onclick="saveBannedWords()">Save Banned Words</button> <span id="bwMsg" style="color:var(--muted)"></span>`+`<pre>${esc(JSON.stringify(DATA.settings,null,2))}</pre>`
   };
