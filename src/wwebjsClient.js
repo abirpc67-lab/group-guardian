@@ -153,6 +153,28 @@ function setStatus(patch) {
   if ('botJid' in patch) botJid = patch.botJid;
 }
 
+// Safety net (2026-11-29): whatsapp-web.js throws bare-string rejections
+// ('auth timeout', 'ready timeout') from promises the connect() try/catch
+// cannot see — without a handler Node kills the whole process
+// (ERR_UNHANDLED_REJECTION, exit 1), which is exactly what killed the
+// link attempts on Enzonic on 2026-11-29. Catch it here: log it, and if
+// a client is mid-connect, destroy the stuck client and re-enter the
+// normal reconnect loop instead of dying. Other rejections are only
+// logged — the process stays up so the dashboard stays reachable.
+let rejectionGuardInstalled = false;
+function installRejectionGuard() {
+  if (rejectionGuardInstalled) return;
+  rejectionGuardInstalled = true;
+  process.on('unhandledRejection', (reason) => {
+    const msg = String((reason && reason.message) || reason || '');
+    logger.error('wwebjs', 'Unhandled rejection (process kept alive): ' + msg);
+    if (/auth timeout|ready timeout/i.test(msg) && client && !status.connected) {
+      logger.warn('wwebjs', 'Auth/ready timed out on this slow host — destroying the stuck client and reconnecting…');
+      destroyClient().finally(() => scheduleReconnect());
+    }
+  });
+}
+
 // --- Session bookkeeping (bot_sessions table) --------------------------------
 function setSessionStatus(s) {
   try {
@@ -756,6 +778,7 @@ async function connect(_opts = {}) {
   }
   connecting = true;
   shouldReconnect = true;
+  installRejectionGuard(); // keep 'auth timeout' rejections from killing the process (see above)
 
   let wwebjs;
   try {
@@ -786,6 +809,16 @@ async function connect(_opts = {}) {
     next = new Client({
       authStrategy: new LocalAuth({ dataPath: AUTH_DIR }),
       puppeteer: { headless: true, args: PUPPETEER_ARGS },
+      // Auth timeout (2026-11-29): whatsapp-web.js defaults to 30s
+      // (Client.js: authTimeoutMs || 30000) and throws a bare 'auth
+      // timeout' rejection when WhatsApp Web's page is not ready in
+      // time. On this slow 512 MB / 1-core host the page + handshake
+      // take longer than 30s, so the process died with
+      // ERR_UNHANDLED_REJECTION on every link attempt. 3 minutes
+      // gives the slow host room; the rejection guard below covers
+      // the rest. (0 does NOT disable it — the library falls back
+      // to 30000 for falsy values, so a real number is required.)
+      authTimeoutMs: 180000,
     });
   } catch (e) {
     connecting = false;
