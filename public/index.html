@@ -370,6 +370,11 @@ function validityLine(wa){
 // When a QR countdown hits 0, fetch a fresh QR automatically (same as
 // pressing Refresh) — the QR image used to sit stale until the user pressed
 // Refresh, even though the server rotates the QR every ~20s.
+// Retry every 5s while expired (2026-11-29): on this slow host the server
+// only emits a new QR every ~40s, so a 20s retry gap left the screen on a
+// stale QR for too long — with 5s the fresh QR appears on screen within
+// ~5s of the server emitting it. The QR's own ~20s life is WhatsApp's
+// rule and cannot be extended from our side.
 let _qrAutoAt=0;
 setInterval(()=>{
   let qrExpired=false;
@@ -380,7 +385,7 @@ setInterval(()=>{
     el.textContent=fmtLeft(sec);
     if(sec===0&&el.getAttribute('data-kind')==='qr')qrExpired=true;
   });
-  if(qrExpired&&Date.now()-_qrAutoAt>20000){
+  if(qrExpired&&Date.now()-_qrAutoAt>5000){
     _qrAutoAt=Date.now();
     (async()=>{
       try{
