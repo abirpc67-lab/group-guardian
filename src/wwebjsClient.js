@@ -74,6 +74,12 @@ const SESSION_ID = 'main';
 // is the big memory saver (one Chrome process instead of ~6); --no-zygote
 // pairs with it. --disable-dev-shm-usage avoids /dev/shm exhaustion in
 // containers (Chrome would otherwise crash on large pages).
+// --disable-crashpad + --disable-crash-reporter + --disable-breakpad:
+// Suga (2026-11-29) denies spawning Chrome's crash-reporting helper
+// (chrome_crashpad_handler: Permission denied, errno 13) — Chrome then
+// aborts with signal 6 and whatsapp-web.js initialize() fails forever
+// ("Failed to launch the browser process"). These flags stop Chrome from
+// trying to spawn the crash handler at all. Harmless everywhere else.
 const PUPPETEER_ARGS = [
   '--no-sandbox',
   '--disable-setuid-sandbox',
@@ -83,6 +89,9 @@ const PUPPETEER_ARGS = [
   '--no-zygote',
   '--disable-extensions',
   '--disable-background-networking',
+  '--disable-crashpad',
+  '--disable-crash-reporter',
+  '--disable-breakpad',
 ];
 const MAX_BACKOFF_MS = 5 * 60 * 1000; // ~5 min
 const GROUP_META_CACHE_MS = 5 * 60 * 1000;
