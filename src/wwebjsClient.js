@@ -594,6 +594,29 @@ function downloadChromeZip(url, destPath, timeoutMs) {
   });
 }
 
+// Make every binary in the extracted chrome-linux64 folder executable.
+// The native `unzip` CLI preserves the zip's +x bits, but the `unzipper`
+// fallback extracts everything as 0644 — then the main `chrome` binary
+// gets chmodded by verify() but the helpers (chrome_crashpad_handler,
+// chrome_sandbox, ...) stay non-executable, and Chrome aborts on launch
+// with "posix_spawn ... chrome_crashpad_handler: Permission denied (13)"
+// (proven on Suga 2026-11-29: --disable-crashpad flags alone do NOT stop
+// Chrome from spawning the handler). Runs on every boot path, including
+// an already-installed Chrome, so a broken earlier install heals itself.
+function chmodChromeBinaries(targetDir) {
+  const binDir = path.join(targetDir, 'chrome-linux64');
+  let fixed = 0;
+  try {
+    for (const name of fs.readdirSync(binDir)) {
+      const p = path.join(binDir, name);
+      try {
+        if (fs.statSync(p).isFile()) { fs.chmodSync(p, 0o755); fixed++; }
+      } catch (_) {}
+    }
+  } catch (_) {}
+  if (fixed) logger.info('wwebjs', `chmod +x on ${fixed} Chrome binaries in ${binDir}.`);
+}
+
 // Extract the downloaded Chrome zip into the cache folder puppeteer
 // expects (…/chrome/linux-<buildId>/chrome-linux64/chrome) and verify
 // the executable. extract-zip HANGS on Render (proven 2026-11-28:
@@ -613,7 +636,7 @@ async function extractChromeZip(zipPath, buildId) {
   const verify = () => {
     const exe = path.join(targetDir, 'chrome-linux64', 'chrome');
     if (!fs.existsSync(exe)) throw new Error('Chrome zip extracted but the executable is missing at ' + exe);
-    try { fs.chmodSync(exe, 0o755); } catch (_) {}
+    chmodChromeBinaries(targetDir);
     return exe;
   };
   // 1) Native unzip CLI.
@@ -669,6 +692,10 @@ async function ensureChrome() {
   chromeState.buildId = buildId;
   let exe = chromeExecutablePath(buildId);
   if (exe && fs.existsSync(exe)) {
+    // Already installed — but an earlier install may have left the helper
+    // binaries non-executable (unzipper fallback); fix permissions on
+    // every boot so a broken install heals without a reinstall.
+    try { chmodChromeBinaries(path.resolve(exe, '..', '..')); } catch (_) {}
     chromeState = { ...chromeState, ready: true, path: exe, lastInstallError: null };
     logger.info('wwebjs', `Chrome ${buildId} found at ${exe} — no install needed.`);
     return true;
